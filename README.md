@@ -15,7 +15,7 @@ Keep your moves, scales, and rotations non-destructive, edit nested layer struct
 
 ## Features & Menu Commands
 
-All commands are available under **`Layer > Smart Object`** and in the **Layers dock right-click menu (`Smart Object`)**:
+All user commands are available under **`Layer > Smart Object`** and in the **Layers dock right-click menu (`Smart Object`)**:
 
 | Command | Description |
 | :--- | :--- |
@@ -38,18 +38,37 @@ All commands are available under **`Layer > Smart Object`** and in the **Layers 
 
 ---
 
-## How It Works
+## Architecture & How It Works
 
-1. **Storage:**
-   - For saved images, contents files are stored in `<image name> smart objects/` next to your `.xcf`.
-   - For unsaved images, contents files are stored temporarily in `<Gimp config directory>/gimp-smart-objects/`.
-   - Single-layer conversions preserve the original layer's **Blend Mode**, **Opacity**, and **Visibility** on the outer `LinkLayer`.
-2. **Embedded vs. Linked & Cross-Machine Portability:**
-   - **Embedded mode:** The persistent parasite inside your `.xcf` is the source of truth. If you share or move the `.xcf` to another machine/OS without its `smart objects` folder, the contents are automatically restored atomically to your local `smart objects` folder and relinked on open. If the local disk file is newer than the embedded parasite, the disk changes are preserved and synced back.
-   - **Linked mode:** The file on disk is the live source. A portable backup copy is still kept inside the `.xcf` and refreshed by the watcher; if the disk file is missing or moved to another machine, it checks the local `smart objects` folder first and falls back to restoring from the embedded copy. If contents cannot be located, GIMP notifies you to use **`Relink to File...`**.
-3. **Background Sync (`smart-object-watcher`):**
-   - A lightweight persistent extension starts automatically with GIMP.
-   - It auto-restores missing/embedded Smart Object files when an image is opened and watches disk files with adaptive polling (every 1s when active, backing off to 3s when idle) plus write-stabilization debouncing to refresh in-memory parasites cleanly.
+### 1. Layer & Parasite Data Model
+Each Smart Object is a native `Gimp.LinkLayer` (preserving non-destructive transforms, blend mode, opacity, visibility, layer masks, and NDE filters) augmented with two `PERSISTENT` XCF parasites:
+
+- **`gimp-smart-obj-src` (Payload):** Stores the contents file compressed and encoded as **Base64-wrapped zlib** (`base64-zlib`).
+  - *Why Base64?* GIMP's PyGI parasite binding cannot pass raw bytes `>= 0x80` (`"N not in range -128 to 127"`), so the compressed stream is Base64-encoded into pure ASCII.
+  - *Backward compatibility:* Extraction automatically falls back to raw zlib if reading a parasite written by an earlier raw build.
+- **`gimp-smart-obj-meta` (Metadata):** Stores compact UTF-8 JSON containing `name`, `created`, `bounds`, `mode` (`"embedded"` or `"linked"`), `sha256`, `src_encoding`, `disk_mtime_ns`, and `updated` timestamp (with legacy Base64-JSON read fallback).
+
+### 2. Compression, Encoding & Atomic I/O
+- **Single-Pass Streaming Encode (`_encode_disk_file`):** Reads the contents file in **1 MB chunks**, simultaneously computing its **SHA-256** digest and compressing with **zlib (compression level 6)** before Base64-encoding and recording `st_mtime_ns`.
+- **Atomic Extraction (`_decompress_to_file`):** Decompresses the zlib stream into a temporary file (`.smart-object-tmp-*`) inside the target directory, verifies stream integrity (`eof` reached with no `unused_data`), and atomically swaps it into place via `os.replace()`. Truncated payloads or I/O failures never leave partial files on disk.
+- **Shared-Instance Optimization:** When multiple `LinkLayer` instances point to the same contents file, the payload is read, hashed, and compressed once and attached to all out-of-sync layers.
+
+### 3. Storage & Cross-Machine Portability
+- **Storage Locations:**
+  - Saved images store contents in `<image name> smart objects/` alongside the `.xcf`.
+  - Unsaved images fall back to `<Gimp config directory>/gimp-smart-objects/`.
+  - Single-layer conversions preserve the original layer's **Blend Mode**, **Opacity**, and **Visibility** on the outer `LinkLayer`.
+- **Cross-OS Path Resolution:** Path basenames are parsed across both POSIX (`/`) and Windows (`\`) separators. Foreign drive paths (e.g., `C:\...` on Linux/macOS) or unwritable paths automatically fall back to the local `smart objects` folder.
+- **Restore Behavior on Open (`restore`):**
+  - **Embedded mode:** The persistent parasite is the single source of truth. If the original file is missing or moved to another machine, it is extracted atomically and relinked. If a local file on disk has a newer `st_mtime_ns` than `disk_mtime_ns` and differs from the stored `sha256`, disk edits are preserved and re-embedded into the parasite.
+  - **Linked mode:** The file on disk is the live source, while the parasite keeps a portable backup copy. If missing at the original path, the plugin checks the local `smart objects` folder for a relocated file of the same name before falling back to extracting from the embedded copy. Duplicate path collisions across layers in the same restore pass are prevented via `used_paths` tracking.
+  - If contents cannot be located in either location, GIMP prompts you to use **`Relink to File...`**.
+
+### 4. Background Sync Watcher (`smart-object-watcher`)
+- Registered as a `Gimp.PDBProcType.PERSISTENT` extension (`smart-object-watcher`) that starts automatically with GIMP.
+- **Auto-Restore:** Tracks open image IDs (`seen_images`) and triggers `restore()` automatically whenever a new image is opened.
+- **Debounced File Watching:** Groups Smart Objects by normalized file path and monitors `(st_mtime_ns, st_size)` signatures. When a file changes on disk, the watcher waits one polling tick (`pending_sigs` debounce) for the write to stabilize before re-encoding and updating in-memory parasites.
+- **Adaptive Polling:** Polls every **1 second** while active or debouncing, and backs off to **3 seconds** after 5 consecutive idle ticks.
 
 ---
 
@@ -77,7 +96,7 @@ GIMP 3.x requires each plugin to live inside a folder with the **same name** as 
 
 ## Notes & Known Limitations (Stock GIMP 3.2)
 
-- **Wait a moment after editing contents:** Because the background watcher polls every 1–3 seconds (with a brief debounce for file writes to finish), wait ~2–3 seconds after saving (`Ctrl+S`) in the contents tab before pressing `Ctrl+S` on the parent image—or use **`Layer > Smart Object > Save & Sync Smart Objects`** to sync and save immediately.
+- **Wait a moment after editing contents:** Because the background watcher polls every 1–3 seconds (with a 1-tick debounce for file writes to finish), wait ~2–3 seconds after saving (`Ctrl+S`) in the contents tab before pressing `Ctrl+S` on the parent image—or use **`Layer > Smart Object > Save & Sync Smart Objects`** to sync and save immediately.
 - **Unpacking transformed Smart Objects:** Non-destructive transforms (scale/rotation) applied to a `LinkLayer` are not transferred to the unpacked layers when running **`Convert to Layers (Unpack)`**; layers are unpacked at their original internal size (a notice is shown so you can `Ctrl+Z` if needed).
 - **Cleanup on unsaved images:** Unsaved images share `<Gimp config directory>/gimp-smart-objects/`. Running **`Cleanup Unused Files`** on an unsaved image displays a warning because files belonging to closed or other unsaved projects may be listed.
 - **Non-XCF contents (`.png`, `.jpg`, `.svg`):** When editing a non-XCF file via `Edit Contents`, use **`File > Overwrite`** (not `Save`) in GIMP so the link layer updates.
