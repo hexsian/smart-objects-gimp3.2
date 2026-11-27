@@ -82,7 +82,7 @@ GIMP 3.x requires each plugin to live inside a folder with the **same name** as 
 - **Cleanup on unsaved images:** Unsaved images share `<Gimp config directory>/gimp-smart-objects/`. Running **`Cleanup Unused Files`** on an unsaved image displays a warning because files belonging to closed or other unsaved projects may be listed.
 - **Non-XCF contents (`.png`, `.jpg`, `.svg`):** When editing a non-XCF file via `Edit Contents`, use **`File > Overwrite`** (not `Save`) in GIMP so the link layer updates.
 - **Layer bounds & effects:** Converting layers with non-destructive GEGL effects that extend beyond the layer boundary (such as Drop Shadow or Blur) may clip at the original layer's bounding box.
-- **Stock GIMP 3.2 UI:** Commands are available via **`Layer > Smart Object`** and the Layers dock right-click menu.
+- **Stock GIMP 3.2 UI:** Commands are available via **`Layer > Smart Object`** and the Layers dock right-click menu; double-clicking a Smart Object layer in the Layers dock to edit contents requires a custom GIMP build such as GIMPhoto.
 
 ---
 
@@ -91,6 +91,13 @@ GIMP 3.x requires each plugin to live inside a folder with the **same name** as 
 If a command fails or the watcher does not seem to update:
 - Open **`Windows > Dockable Dialogs > Error Console`** in GIMP (or launch GIMP from a terminal to inspect `[smart-objects]` stderr logs).
 - Verify that `smart-object-watcher` appears under **`Help > Plug-in Browser`**.
+
+---
+
+## Credits & Acknowledgments
+
+- **Core concept & inspiration:** [GIMPCapsule](https://github.com/mahefanante/GIMPCapsule) by [@mahefanante](https://github.com/mahefanante)
+- **Plugin framework & base architecture:** [GIMPhoto](https://github.com/diegochagas/gimphoto) by [@diegochagas](https://github.com/diegochagas) and contributors
 
 ---
 
