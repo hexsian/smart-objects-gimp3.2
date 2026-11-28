@@ -76,6 +76,30 @@ def _log_error(context, exc):
     print(f"[smart-objects] {context}: {exc}", file=sys.stderr)
 
 
+def _gfile_path(gfile):
+    get_path = getattr(gfile, "get_path", None)
+    if callable(get_path):
+        try:
+            return get_path()
+        except Exception:
+            pass
+    return gfile if isinstance(gfile, str) else str(gfile)
+
+
+def _set_link_file(link, gfile):
+    """Set the link layer's file.
+
+    Returns the binding's result. A falsy-but-not-None result is treated as
+    failure (raises RuntimeError); None is treated as success because the
+    binding may not return a value. Exceptions from set_file propagate
+    unchanged.
+    """
+    result = link.set_file(gfile)
+    if result is not None and not result:
+        raise RuntimeError("GIMP could not load %s" % _gfile_path(gfile))
+    return result
+
+
 def error(procedure, message):
     return procedure.new_return_values(Gimp.PDBStatusType.EXECUTION_ERROR, GLib.Error(message))
 
@@ -426,7 +450,15 @@ def restore(image):
                     # re-embed the parasite from it instead of extracting over it.
                     disk_mtime_ns = meta.get("disk_mtime_ns")
                     if disk_mtime_ns is not None and os.stat(orig_path).st_mtime_ns > disk_mtime_ns:
-                        embed_contents_stream(layer, orig_path, meta)
+                        try:
+                            ok = embed_contents_stream(layer, orig_path, meta)
+                        except Exception as e:
+                            _log_error(f"restore embed {layer.get_name()} ({orig_path})", e)
+                            ok = None
+                        if ok is False:
+                            _log_error(f"restore embed {layer.get_name()} ({orig_path})", "embed_contents_stream returned falsy")
+                        # The disk file is newer than the parasite and is the
+                        # live source; never overwrite it with the stale parasite.
                         used_paths.add(os.path.normcase(os.path.abspath(orig_path)))
                         restored = True
                         continue
@@ -761,8 +793,7 @@ def replace(procedure, image, config):
     new_path = f.get_path()
     image.undo_group_start()
     try:
-        if not link.set_file(f):
-            raise RuntimeError("GIMP could not load %s" % new_path)
+        _set_link_file(link, f)
         meta = read_meta(link)
         if meta:
             # Pointing at an external file switches the smart object to linked
@@ -806,12 +837,11 @@ def relink(procedure, image, config):
     new_path = f.get_path()
     image.undo_group_start()
     try:
-        if not link.set_file(f):
-            raise RuntimeError("GIMP could not load %s" % new_path)
+        _set_link_file(link, f)
         # Unlike replace, the mode is kept: an embedded smart object stays
         # embedded (the parasite is refreshed from the new file), a linked
         # one stays linked. If the new file cannot be embedded, drop the
-        # parasite and keep honest meta (sha256 rỗng).
+        # parasite and keep honest meta (sha256 empty).
         new_meta = dict(meta)
         embedded = False
         if new_path and os.path.exists(new_path):
@@ -910,9 +940,7 @@ def duplicate_independent(procedure, image):
                 new_link = None
         if new_link is not None:
             try:
-                set_result = new_link.set_file(Gio.File.new_for_path(new_path))
-                if set_result is not None and not set_result:
-                    new_link = None
+                _set_link_file(new_link, Gio.File.new_for_path(new_path))
             except Exception:
                 new_link = None
         if new_link is None:
@@ -942,6 +970,29 @@ def duplicate_independent(procedure, image):
         image.undo_group_end()
     Gimp.displays_flush()
     return success(procedure)
+
+
+def _make_unique_source(link, src_path, meta):
+    """Choose the contents source for make_unique in embedded mode.
+
+    Returns "disk" when the disk file exists, is newer than the parasite
+    (mtime_ns > meta["disk_mtime_ns"]) and its hash differs from
+    meta["sha256"]; otherwise "parasite".
+    """
+    if not src_path or not os.path.exists(src_path):
+        return "parasite"
+    disk_mtime_ns = meta.get("disk_mtime_ns")
+    if disk_mtime_ns is None:
+        return "parasite"
+    try:
+        mtime = os.stat(src_path).st_mtime_ns
+    except OSError:
+        return "parasite"
+    if mtime <= disk_mtime_ns:
+        return "parasite"
+    if file_sha256(src_path) != meta.get("sha256"):
+        return "disk"
+    return "parasite"
 
 
 def make_unique(procedure, image):
@@ -990,7 +1041,12 @@ def make_unique(procedure, image):
     new_path = unique_path(folder, link.get_name(), ext=ext)
 
     if mode == "embedded" and link.get_parasite(PARASITE_SOURCE) is not None:
-        if not extract_contents_stream(link, new_path):
+        if _make_unique_source(link, src_path, meta) == "disk":
+            try:
+                shutil.copy2(src_path, new_path)
+            except OSError as e:
+                return error(procedure, "Could not copy contents file: %s" % e)
+        elif not extract_contents_stream(link, new_path):
             return error(procedure, "Could not extract embedded contents.")
     elif src_path and os.path.exists(src_path):
         try:
@@ -1003,11 +1059,38 @@ def make_unique(procedure, image):
     else:
         return error(procedure, "The smart object source file is missing.")
 
+    old_src = link.get_parasite(PARASITE_SOURCE)
+    old_src_bytes = bytes(old_src.get_data()) if old_src is not None else None
+
     image.undo_group_start()
     try:
-        if not link.set_file(Gio.File.new_for_path(new_path)):
-            raise RuntimeError("GIMP could not load %s" % new_path)
-        embed_contents_stream(link, new_path, meta)
+        _set_link_file(link, Gio.File.new_for_path(new_path))
+        if not embed_contents_stream(link, new_path, meta):
+            raise RuntimeError("Could not embed the smart object contents in this XCF.")
+    except Exception:
+        # Remove the file created by this call (best effort) and revert the
+        # layer to the old file and meta (best effort), then re-raise.
+        try:
+            os.remove(new_path)
+        except OSError:
+            pass
+        try:
+            if src_path:
+                link.set_file(Gio.File.new_for_path(src_path))
+        except Exception:
+            pass
+        try:
+            link.detach_parasite(PARASITE_SOURCE)
+            if old_src_bytes is not None:
+                src = Gimp.Parasite.new(PARASITE_SOURCE, _PERSISTENT, old_src_bytes)
+                link.attach_parasite(src)
+        except Exception:
+            pass
+        try:
+            write_meta(link, meta)
+        except Exception:
+            pass
+        raise
     finally:
         image.undo_group_end()
     Gimp.displays_flush()
