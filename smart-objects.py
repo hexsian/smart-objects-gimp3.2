@@ -43,6 +43,12 @@ gi.require_version("Gimp", "3.0")
 from gi.repository import Gimp
 from gi.repository import GLib, GObject, Gio
 
+import gettext
+
+DOMAIN = "smart-objects"
+LOCALE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "locale")
+_ = gettext.translation(DOMAIN, LOCALE_DIR, fallback=True).gettext
+
 CONVERT_PROC = "smart-object-convert"
 CONVERT_EMBEDDED_PROC = "smart-object-convert-embedded"
 EMBED_PROC = "smart-object-embed"
@@ -96,7 +102,7 @@ def _set_link_file(link, gfile):
     """
     result = link.set_file(gfile)
     if result is not None and not result:
-        raise RuntimeError("GIMP could not load %s" % _gfile_path(gfile))
+        raise RuntimeError(_("GIMP could not load %s") % _gfile_path(gfile))
     return result
 
 
@@ -502,8 +508,7 @@ def restore(image):
         if missing:
             names = ", ".join(layer.get_name() for layer in missing)
             Gimp.message(
-                "Smart object(s) missing contents: %s\n\n"
-                "Layer > Smart Object > Relink to File... to fix." % names
+                _("Smart object(s) missing contents: %s\n\nLayer > Smart Object > Relink to File... to fix.") % names
             )
     finally:
         image.undo_thaw()
@@ -536,21 +541,21 @@ def top_level_selection(image):
 def convert(procedure, image, mode="linked"):
     layers = top_level_selection(image)
     if not layers:
-        return error(procedure, "Select the layer(s) to turn into a smart object.")
+        return error(procedure, _("Select the layer(s) to turn into a smart object."))
     parent = layers[0].get_parent()
     if any((lyr.get_parent() and lyr.get_parent().get_id()) != (parent and parent.get_id()) for lyr in layers):
-        return error(procedure, "The selected layers must be in the same group.")
+        return error(procedure, _("The selected layers must be in the same group."))
 
     bx, by, bw, bh = layer_bounds(layers)
     if bw <= 0 or bh <= 0:
-        return error(procedure, "The selected layers have zero width or height.")
+        return error(procedure, _("The selected layers have zero width or height."))
 
     name = layers[0].get_name() if len(layers) == 1 else "Smart Object"
     folder = contents_dir(image)
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError as e:
-        return error(procedure, "Could not create folder %s: %s" % (folder, e))
+        return error(procedure, _("Could not create folder %s: %s") % (folder, e))
     path = unique_path(folder, name)
 
     # Preserve single-layer blend mode, opacity, and visibility on the outer LinkLayer
@@ -579,7 +584,7 @@ def convert(procedure, image, mode="linked"):
                 copy.set_opacity(100.0)
                 copy.set_visible(True)
         if not Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, contents, Gio.File.new_for_path(path), None):
-            return error(procedure, "Could not save the contents file: %s" % path)
+            return error(procedure, _("Could not save the contents file: %s") % path)
     finally:
         contents.delete()
 
@@ -587,7 +592,7 @@ def convert(procedure, image, mode="linked"):
     try:
         link = Gimp.LinkLayer.new(image, Gio.File.new_for_path(path))
         if link is None:
-            raise RuntimeError("GIMP could not create a link layer for %s" % path)
+            raise RuntimeError(_("GIMP could not create a link layer for %s") % path)
         image.insert_layer(link, parent, image.get_item_position(layers[0]))
         link.set_offsets(bx, by)
         link.set_name(name)
@@ -609,10 +614,10 @@ def convert(procedure, image, mode="linked"):
             # Both modes carry the parasite: it is the portable copy of the live
             # render (the watcher keeps it tracking the file).
             if not embed_contents_stream(link, path, meta):
-                Gimp.message("Could not embed the smart object contents in this XCF.")
+                Gimp.message(_("Could not embed the smart object contents in this XCF."))
         except Exception as e:
             _log_error("convert attach metadata", e)
-            Gimp.message("Could not attach smart object metadata.")
+            Gimp.message(_("Could not attach smart object metadata."))
     finally:
         image.undo_group_end()
     Gimp.displays_flush()
@@ -629,23 +634,23 @@ def selected_link(image):
 def embed_linked(procedure, image):
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     if link.is_rasterized():
-        return error(procedure, "This layer was rasterized: it no longer shows a file.")
+        return error(procedure, _("This layer was rasterized: it no longer shows a file."))
     meta = read_meta(link)
     if not meta:
-        return error(procedure, "This layer is not a smart object.")
+        return error(procedure, _("This layer is not a smart object."))
     if meta.get("mode", "linked") == "embedded":
-        return error(procedure, "This smart object is already embedded.")
+        return error(procedure, _("This smart object is already embedded."))
     f = link.get_file()
     path = f.get_path() if f else None
     if not path or not os.path.exists(path):
-        return error(procedure, "The contents file is missing: %s" % (path or "?"))
+        return error(procedure, _("The contents file is missing: %s") % (path or "?"))
     meta = dict(meta)
     meta["mode"] = "embedded"
     try:
         if not embed_contents_stream(link, path, meta):
-            return error(procedure, "Could not embed the smart object contents in this XCF.")
+            return error(procedure, _("Could not embed the smart object contents in this XCF."))
     except Exception as e:
         return error(procedure, str(e))
     Gimp.displays_flush()
@@ -656,22 +661,22 @@ def unembed(procedure, image):
     """Switch an embedded smart object back to linked mode, keeping the portable-copy parasite."""
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     if link.is_rasterized():
-        return error(procedure, "This layer was rasterized: it no longer shows a file.")
+        return error(procedure, _("This layer was rasterized: it no longer shows a file."))
     meta = read_meta(link)
     if not meta:
-        return error(procedure, "This layer is not a smart object.")
+        return error(procedure, _("This layer is not a smart object."))
     if meta.get("mode", "linked") == "linked":
-        return error(procedure, "This smart object is already in linked mode.")
+        return error(procedure, _("This smart object is already in linked mode."))
     f = link.get_file()
     path = f.get_path() if f else None
     if not path:
-        return error(procedure, "The smart object has no target file path.")
+        return error(procedure, _("The smart object has no target file path."))
     if not os.path.exists(path):
         target_path = _resolve_restore_target(image, link, path, set(), meta.get("sha256"))
         if not extract_contents_stream(link, target_path):
-            return error(procedure, "Could not extract contents to disk before unembedding.")
+            return error(procedure, _("Could not extract contents to disk before unembedding."))
         if target_path != path:
             link.set_file(Gio.File.new_for_path(target_path))
             path = target_path
@@ -712,16 +717,15 @@ def show_edit_hint(image):
     dialog = Gtk.MessageDialog(
         message_type=Gtk.MessageType.INFO,
         buttons=Gtk.ButtonsType.OK,
-        text="After editing the contents, choose File > Save to commit the changes. "
-        "Those changes will be reflected upon returning to %s." % image.get_name(),
+        text=_("After editing the contents, choose File > Save to commit the changes. Those changes will be reflected upon returning to %s.") % image.get_name(),
     )
     try:
-        dialog.set_title("Smart Objects")
+        dialog.set_title(_("Smart Objects"))
         icon = Gtk.Image.new_from_icon_name("dialog-information", Gtk.IconSize.DIALOG)
         dialog.set_image(icon)
         icon.show()
         dialog.set_keep_above(True)
-        again = Gtk.CheckButton.new_with_label("Don't show again")
+        again = Gtk.CheckButton.new_with_label(_("Don't show again"))
         dialog.get_message_area().pack_start(again, False, False, 6)
         again.show()
         dialog.run()
@@ -736,22 +740,21 @@ def show_edit_hint(image):
 
 def open_contents(procedure, f, link, image, run_mode):
     if f is None or not f.query_exists(None):
-        return error(procedure, "The smart object file is missing: %s" % (f.get_path() if f else "?"))
+        return error(procedure, _("The smart object file is missing: %s") % (f.get_path() if f else "?"))
     for img in Gimp.get_images():
         xf = img.get_xcf_file() or img.get_file()
         if xf is not None and xf.equal(f):
-            Gimp.message('The contents of "%s" are already open in another tab.' % link.get_name())
+            Gimp.message(_('The contents of "%s" are already open in another tab.') % link.get_name())
             return success(procedure)
     if run_mode == Gimp.RunMode.INTERACTIVE:
         show_edit_hint(image)
     contents = Gimp.file_load(Gimp.RunMode.INTERACTIVE, f)
     if contents is None:
-        return error(procedure, "Could not load the contents file: %s" % (f.get_path() or "?"))
+        return error(procedure, _("Could not load the contents file: %s") % (f.get_path() or "?"))
     Gimp.Display.new(contents)
     if not (f.get_path() or "").lower().endswith(".xcf"):
         Gimp.message(
-            'This smart object shows "%s". Use File > Overwrite '
-            "(not Save) after editing so the link layer updates." % os.path.basename(f.get_path() or "")
+            _('This smart object shows "%s". Use File > Overwrite (not Save) after editing so the link layer updates.') % os.path.basename(f.get_path() or "")
         )
     return success(procedure)
 
@@ -759,9 +762,9 @@ def open_contents(procedure, f, link, image, run_mode):
 def edit(procedure, image, run_mode):
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     if link.is_rasterized():
-        return error(procedure, "This layer was rasterized: it no longer shows a file.")
+        return error(procedure, _("This layer was rasterized: it no longer shows a file."))
     meta = read_meta(link)
     f = link.get_file()
     if f is not None and meta:
@@ -786,10 +789,10 @@ def edit(procedure, image, run_mode):
 def replace(procedure, image, config):
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     f = config.get_property("file")
     if f is None:
-        return error(procedure, "No file chosen.")
+        return error(procedure, _("No file chosen."))
     new_path = f.get_path()
     image.undo_group_start()
     try:
@@ -825,15 +828,15 @@ def relink(procedure, image, config):
     """Relink the selected smart object to another file, keeping its mode."""
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     if link.is_rasterized():
-        return error(procedure, "This layer was rasterized: it no longer shows a file.")
+        return error(procedure, _("This layer was rasterized: it no longer shows a file."))
     meta = read_meta(link)
     if not meta:
-        return error(procedure, "This layer is not a smart object.")
+        return error(procedure, _("This layer is not a smart object."))
     f = config.get_property("file")
     if f is None:
-        return error(procedure, "No file chosen.")
+        return error(procedure, _("No file chosen."))
     new_path = f.get_path()
     image.undo_group_start()
     try:
@@ -864,10 +867,10 @@ def relink(procedure, image, config):
 def export_contents(procedure, image, config):
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     dest_file = config.get_property("file")
     if dest_file is None or not dest_file.get_path():
-        return error(procedure, "No destination file chosen.")
+        return error(procedure, _("No destination file chosen."))
     dest_path = dest_file.get_path()
 
     src_f = link.get_file()
@@ -876,7 +879,7 @@ def export_contents(procedure, image, config):
 
     if meta and meta.get("mode", "linked") == "embedded" and link.get_parasite(PARASITE_SOURCE) is not None:
         if not extract_contents_stream(link, dest_path):
-            return error(procedure, "Could not extract embedded contents to %s" % dest_path)
+            return error(procedure, _("Could not extract embedded contents to %s") % dest_path)
     elif src_path and os.path.exists(src_path):
         try:
             parent = os.path.dirname(dest_path)
@@ -884,9 +887,9 @@ def export_contents(procedure, image, config):
                 os.makedirs(parent, exist_ok=True)
             shutil.copy2(src_path, dest_path)
         except OSError as e:
-            return error(procedure, "Could not copy contents file: %s" % e)
+            return error(procedure, _("Could not copy contents file: %s") % e)
     else:
-        return error(procedure, "No smart object contents found to export.")
+        return error(procedure, _("No smart object contents found to export."))
 
     return success(procedure)
 
@@ -895,9 +898,9 @@ def duplicate_independent(procedure, image):
     """New Smart Object via Copy: creates an independent copy with its own file & parasite."""
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     if link.is_rasterized():
-        return error(procedure, "This layer was rasterized: it no longer shows a file.")
+        return error(procedure, _("This layer was rasterized: it no longer shows a file."))
 
     meta = read_meta(link) or {"mode": "linked"}
     mode = meta.get("mode", "linked")
@@ -911,21 +914,21 @@ def duplicate_independent(procedure, image):
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError as e:
-        return error(procedure, "Could not create folder %s: %s" % (folder, e))
+        return error(procedure, _("Could not create folder %s: %s") % (folder, e))
 
     new_name = link.get_name() + " copy"
     new_path = unique_path(folder, new_name, ext=ext)
 
     if mode == "embedded" and link.get_parasite(PARASITE_SOURCE) is not None:
         if not extract_contents_stream(link, new_path):
-            return error(procedure, "Could not extract embedded contents.")
+            return error(procedure, _("Could not extract embedded contents."))
     elif src_path and os.path.exists(src_path):
         try:
             shutil.copy2(src_path, new_path)
         except OSError as e:
-            return error(procedure, "Could not copy contents file: %s" % e)
+            return error(procedure, _("Could not copy contents file: %s") % e)
     else:
-        return error(procedure, "The smart object source file is missing.")
+        return error(procedure, _("The smart object source file is missing."))
 
     image.undo_group_start()
     try:
@@ -946,7 +949,7 @@ def duplicate_independent(procedure, image):
         if new_link is None:
             new_link = Gimp.LinkLayer.new(image, Gio.File.new_for_path(new_path))
             if new_link is None:
-                raise RuntimeError("GIMP could not create a link layer for %s" % new_path)
+                raise RuntimeError(_("GIMP could not create a link layer for %s") % new_path)
         parent = link.get_parent()
         pos = image.get_item_position(link)
         image.insert_layer(new_link, parent, pos)
@@ -1000,14 +1003,14 @@ def make_unique(procedure, image):
     it from any other link layer showing the same file."""
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     if link.is_rasterized():
-        return error(procedure, "This layer was rasterized: it no longer shows a file.")
+        return error(procedure, _("This layer was rasterized: it no longer shows a file."))
 
     f = link.get_file()
     src_path = f.get_path() if f else None
     if not src_path:
-        return error(procedure, "This layer has no file; cannot make it unique.")
+        return error(procedure, _("This layer has no file; cannot make it unique."))
     norm_src = os.path.normcase(os.path.abspath(src_path))
 
     shared = False
@@ -1025,7 +1028,7 @@ def make_unique(procedure, image):
         if shared:
             break
     if not shared:
-        return error(procedure, "This smart object is not shared with another layer.")
+        return error(procedure, _("This smart object is not shared with another layer."))
 
     meta = read_meta(link) or {"mode": "linked"}
     mode = meta.get("mode", "linked")
@@ -1036,7 +1039,7 @@ def make_unique(procedure, image):
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError as e:
-        return error(procedure, "Could not create folder %s: %s" % (folder, e))
+        return error(procedure, _("Could not create folder %s: %s") % (folder, e))
 
     new_path = unique_path(folder, link.get_name(), ext=ext)
 
@@ -1045,19 +1048,19 @@ def make_unique(procedure, image):
             try:
                 shutil.copy2(src_path, new_path)
             except OSError as e:
-                return error(procedure, "Could not copy contents file: %s" % e)
+                return error(procedure, _("Could not copy contents file: %s") % e)
         elif not extract_contents_stream(link, new_path):
-            return error(procedure, "Could not extract embedded contents.")
+            return error(procedure, _("Could not extract embedded contents."))
     elif src_path and os.path.exists(src_path):
         try:
             shutil.copy2(src_path, new_path)
         except OSError as e:
-            return error(procedure, "Could not copy contents file: %s" % e)
+            return error(procedure, _("Could not copy contents file: %s") % e)
     elif link.get_parasite(PARASITE_SOURCE) is not None:
         if not extract_contents_stream(link, new_path):
-            return error(procedure, "Could not extract embedded contents.")
+            return error(procedure, _("Could not extract embedded contents."))
     else:
-        return error(procedure, "The smart object source file is missing.")
+        return error(procedure, _("The smart object source file is missing."))
 
     old_src = link.get_parasite(PARASITE_SOURCE)
     old_src_bytes = bytes(old_src.get_data()) if old_src is not None else None
@@ -1066,7 +1069,7 @@ def make_unique(procedure, image):
     try:
         _set_link_file(link, Gio.File.new_for_path(new_path))
         if not embed_contents_stream(link, new_path, meta):
-            raise RuntimeError("Could not embed the smart object contents in this XCF.")
+            raise RuntimeError(_("Could not embed the smart object contents in this XCF."))
     except Exception:
         # Remove the file created by this call (best effort) and revert the
         # layer to the old file and meta (best effort), then re-raise.
@@ -1101,9 +1104,9 @@ def unpack_to_layers(procedure, image):
     """Unpack / Convert to Layers: replaces the Smart Object with a GroupLayer containing its layers."""
     link = selected_link(image)
     if link is None:
-        return error(procedure, "Select one smart object (a link layer) first.")
+        return error(procedure, _("Select one smart object (a link layer) first."))
     if link.is_rasterized():
-        return error(procedure, "This layer was rasterized: it no longer shows a file.")
+        return error(procedure, _("This layer was rasterized: it no longer shows a file."))
 
     meta = read_meta(link)
     f = link.get_file()
@@ -1123,11 +1126,11 @@ def unpack_to_layers(procedure, image):
         contents_source = path
     else:
         if not (meta and link.get_parasite(PARASITE_SOURCE) is not None):
-            return error(procedure, "The smart object file is missing: %s" % (path or "?"))
+            return error(procedure, _("The smart object file is missing: %s") % (path or "?"))
         target_path = _resolve_restore_target(image, link, path or "", set(), expected_hash)
         pre_existed = os.path.exists(target_path)
         if not extract_contents_stream(link, target_path):
-            return error(procedure, "Could not extract smart object contents.")
+            return error(procedure, _("Could not extract smart object contents."))
         contents_source = target_path
         # Only the file we materialized for the unpack is removed afterwards;
         # a file that already existed must be left alone.
@@ -1137,7 +1140,7 @@ def unpack_to_layers(procedure, image):
     if contents is None:
         if temp_extracted:
             os.remove(temp_extracted)
-        return error(procedure, "Could not load the contents file: %s" % contents_source)
+        return error(procedure, _("Could not load the contents file: %s") % contents_source)
 
     transformed = link.get_width() != contents.get_width() or link.get_height() != contents.get_height()
 
@@ -1174,9 +1177,7 @@ def unpack_to_layers(procedure, image):
     Gimp.displays_flush()
     if transformed:
         Gimp.message(
-            "Smart Object unpacked at its original internal size (%dx%d). "
-            "Non-destructive transforms (scale/rotation) applied to the link layer "
-            "were not transferred to the unpacked layers (press Ctrl+Z to undo)."
+            _("Smart Object unpacked at its original internal size (%dx%d). Non-destructive transforms (scale/rotation) applied to the link layer were not transferred to the unpacked layers (press Ctrl+Z to undo).")
             % (contents.get_width(), contents.get_height())
         )
     return success(procedure)
@@ -1190,17 +1191,17 @@ def show_info(procedure, image):
         meta = read_meta(layer)
         f = layer.get_file()
         path = f.get_path() if f else "?"
-        exists = "OK" if (path and os.path.exists(path)) else "MISSING"
+        exists = _("OK") if (path and os.path.exists(path)) else _("MISSING")
         if meta:
             mode = meta.get("mode", "linked").upper()
-            lines.append("- %s [%s | %s]\n  %s" % (layer.get_name(), mode, exists, path))
+            lines.append(_("- %s [%s | %s]\n  %s") % (layer.get_name(), mode, exists, path))
         else:
-            lines.append("- %s [PLAIN LINK | %s]\n  %s" % (layer.get_name(), exists, path))
+            lines.append(_("- %s [PLAIN LINK | %s]\n  %s") % (layer.get_name(), exists, path))
 
     if not lines:
-        Gimp.message("No Smart Objects or Link Layers found in this image.")
+        Gimp.message(_("No Smart Objects or Link Layers found in this image."))
     else:
-        Gimp.message("Smart Objects in %s:\n\n%s" % (image.get_name(), "\n".join(lines)))
+        Gimp.message(_("Smart Objects in %s:\n\n%s") % (image.get_name(), "\n".join(lines)))
     return success(procedure)
 
 
@@ -1212,25 +1213,24 @@ def _confirm_cleanup(folder, candidates, is_shared_fallback):
     GimpUi.init("smart-objects")
     preview = "\n".join("• " + os.path.basename(p) for p in candidates[:12])
     if len(candidates) > 12:
-        preview += "\n• ... and %d more file(s)" % (len(candidates) - 12)
+        preview += _("\n• ... and %d more file(s)") % (len(candidates) - 12)
 
     warn = ""
     if is_shared_fallback:
-        warn = (
-            "\n\nWARNING: This image is unsaved, so it uses the shared fallback folder. "
-            "Files belonging to closed or other unsaved projects may be listed here!"
+        warn = _(
+            "\n\nWARNING: This image is unsaved, so it uses the shared fallback folder. Files belonging to closed or other unsaved projects may be listed here!"
         )
 
     dialog = Gtk.MessageDialog(
         message_type=Gtk.MessageType.WARNING,
         buttons=Gtk.ButtonsType.NONE,
-        text="Move %d unused file(s) to Trash?" % len(candidates),
+        text=_("Move %d unused file(s) to Trash?") % len(candidates),
     )
     try:
-        dialog.set_title("Cleanup Smart Objects")
-        dialog.format_secondary_text("Folder: %s\n\n%s%s" % (folder, preview, warn))
-        dialog.add_button("_Cancel", Gtk.ResponseType.CANCEL)
-        dialog.add_button("Move to _Trash", Gtk.ResponseType.OK)
+        dialog.set_title(_("Cleanup Smart Objects"))
+        dialog.format_secondary_text(_("Folder: %s\n\n%s%s") % (folder, preview, warn))
+        dialog.add_button(_("_Cancel"), Gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Move to _Trash"), Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.CANCEL)
         resp = dialog.run()
         return resp == Gtk.ResponseType.OK
@@ -1241,7 +1241,7 @@ def _confirm_cleanup(folder, candidates, is_shared_fallback):
 def cleanup_unused(procedure, image, run_mode):
     folder = contents_dir(image)
     if not os.path.isdir(folder):
-        Gimp.message("No smart objects folder found to clean up.")
+        Gimp.message(_("No smart objects folder found to clean up."))
         return success(procedure)
 
     is_shared_fallback = _is_unsaved_image(image)
@@ -1263,7 +1263,7 @@ def cleanup_unused(procedure, image, run_mode):
             candidates.append(full)
 
     if not candidates:
-        Gimp.message("No unused files found in %s." % folder)
+        Gimp.message(_("No unused files found in %s.") % folder)
         return success(procedure)
 
     if run_mode == Gimp.RunMode.INTERACTIVE:
@@ -1285,7 +1285,7 @@ def cleanup_unused(procedure, image, run_mode):
         except OSError as e:
             _log_error(f"cleanup remove {full}", e)
 
-    Gimp.message("Cleanup finished in %s: %d moved to Trash, %d deleted." % (folder, trashed, deleted))
+    Gimp.message(_("Cleanup finished in %s: %d moved to Trash, %d deleted.") % (folder, trashed, deleted))
     return success(procedure)
 
 
@@ -1293,9 +1293,9 @@ def save_sync(procedure, image):
     sync_smart_objects(image)
     xf = image.get_xcf_file()
     if xf is None or xf.get_path() is None:
-        return error(procedure, "Save the image as XCF first (File > Save As).")
+        return error(procedure, _("Save the image as XCF first (File > Save As)."))
     if not Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, image, xf, None):
-        return error(procedure, "Could not save the image: %s" % xf.get_path())
+        return error(procedure, _("Could not save the image: %s") % xf.get_path())
     image.clean_all()
     Gimp.displays_flush()
     return success(procedure)
@@ -1473,7 +1473,7 @@ def run(procedure, run_mode, image, drawables, config, data):
                 return relink(procedure, image, config)
             return export_contents(procedure, image, config)
 
-        return error(procedure, "Unknown procedure: %s" % name)
+        return error(procedure, _("Unknown procedure: %s") % name)
     except Exception as e:
         _log_error(f"run({name})", e)
         return error(procedure, str(e))
@@ -1481,7 +1481,7 @@ def run(procedure, run_mode, image, drawables, config, data):
 
 class SmartObjects(Gimp.PlugIn):
     def do_set_i18n(self, procname):
-        return False
+        return True, DOMAIN, "locale"
 
     def do_query_procedures(self):
         if not hasattr(Gimp, "LinkLayer"):
@@ -1510,8 +1510,8 @@ class SmartObjects(Gimp.PlugIn):
             procedure = Gimp.Procedure.new(self, name, Gimp.PDBProcType.PERSISTENT, run_watcher, None)
             procedure.set_attribution("GIMPhoto", "GIMPhoto and gimp-setup contributors", "2026")
             procedure.set_documentation(
-                "Smart Objects background watcher",
-                "Auto-restores smart object contents on open and syncs parasites when contents change.",
+                _("Smart Objects background watcher"),
+                _("Auto-restores smart object contents on open and syncs parasites when contents change."),
                 name,
             )
             return procedure
@@ -1524,114 +1524,112 @@ class SmartObjects(Gimp.PlugIn):
             procedure.set_sensitivity_mask(
                 Gimp.ProcedureSensitivityMask.DRAWABLE | Gimp.ProcedureSensitivityMask.DRAWABLES
             )
-            procedure.set_menu_label("_Convert to Linked Smart Object")
+            procedure.set_menu_label(_("_Convert to Linked Smart Object"))
             procedure.set_documentation(
-                "Turn the selected layers into a linked smart object",
-                "Moves the selected layers into an XCF of their own and shows it through a link layer.",
+                _("Turn the selected layers into a linked smart object"),
+                _("Moves the selected layers into an XCF of their own and shows it through a link layer."),
                 name,
             )
         elif name == CONVERT_EMBEDDED_PROC:
             procedure.set_sensitivity_mask(
                 Gimp.ProcedureSensitivityMask.DRAWABLE | Gimp.ProcedureSensitivityMask.DRAWABLES
             )
-            procedure.set_menu_label("_Convert to Smart Object")
+            procedure.set_menu_label(_("_Convert to Smart Object"))
             procedure.set_documentation(
-                "Turn the selected layers into an embedded smart object",
-                "Moves the selected layers into an XCF and embeds it inside the image as a persistent parasite.",
+                _("Turn the selected layers into an embedded smart object"),
+                _("Moves the selected layers into an XCF and embeds it inside the image as a persistent parasite."),
                 name,
             )
         elif name == EMBED_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("_Embed Linked Data")
+            procedure.set_menu_label(_("_Embed Linked Data"))
             procedure.set_documentation(
-                "Embed a linked smart object's data inside the XCF",
-                "Switches a linked smart object to embedded mode.",
+                _("Embed a linked smart object's data inside the XCF"),
+                _("Switches a linked smart object to embedded mode."),
                 name,
             )
         elif name == UNEMBED_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("_Unembed (Convert to Linked)")
+            procedure.set_menu_label(_("_Unembed (Convert to Linked)"))
             procedure.set_documentation(
-                "Convert an embedded smart object back to linked mode",
-                "Extracts the contents to disk if needed and switches to linked mode. "
-                "The XCF keeps a portable copy of the contents; the file next to the image "
-                "is the live source.",
+                _("Convert an embedded smart object back to linked mode"),
+                _("Extracts the contents to disk if needed and switches to linked mode. The XCF keeps a portable copy of the contents; the file next to the image is the live source."),
                 name,
             )
         elif name == EDIT_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("_Edit Contents")
+            procedure.set_menu_label(_("_Edit Contents"))
             procedure.set_documentation(
-                "Open the contents of the selected smart object",
-                "Opens the file of the selected link layer in a new tab; save it and the smart object updates.",
+                _("Open the contents of the selected smart object"),
+                _("Opens the file of the selected link layer in a new tab; save it and the smart object updates."),
                 name,
             )
         elif name == DUPLICATE_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("_New Smart Object via Copy")
+            procedure.set_menu_label(_("_New Smart Object via Copy"))
             procedure.set_documentation(
-                "Create an independent copy of the selected smart object",
-                "Duplicates the smart object with its own contents file so edits do not affect the original.",
+                _("Create an independent copy of the selected smart object"),
+                _("Duplicates the smart object with its own contents file so edits do not affect the original."),
                 name,
             )
         elif name == MAKE_UNIQUE_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("Make _Unique")
+            procedure.set_menu_label(_("Make _Unique"))
             procedure.set_documentation(
-                "Make the selected smart object its own independent file",
-                "Copies the source file to a new path and re-points the layer, breaking sharing with other layers.",
+                _("Make the selected smart object its own independent file"),
+                _("Copies the source file to a new path and re-points the layer, breaking sharing with other layers."),
                 name,
             )
         elif name == UNPACK_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("Convert to _Layers (Unpack)")
+            procedure.set_menu_label(_("Convert to _Layers (Unpack)"))
             procedure.set_documentation(
-                "Unpack smart object contents back into regular layers",
-                "Replaces the smart object with a layer group containing its internal layers.",
+                _("Unpack smart object contents back into regular layers"),
+                _("Replaces the smart object with a layer group containing its internal layers."),
                 name,
             )
         elif name == SYNC_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.ALWAYS)
-            procedure.set_menu_label("_Save & Sync Smart Objects")
+            procedure.set_menu_label(_("_Save & Sync Smart Objects"))
             procedure.set_documentation(
-                "Save the image and sync smart object parasites",
-                "Forces an update of the portable-copy parasites from disk files, then saves the image.",
+                _("Save the image and sync smart object parasites"),
+                _("Forces an update of the portable-copy parasites from disk files, then saves the image."),
                 name,
             )
         elif name == INFO_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.ALWAYS)
-            procedure.set_menu_label("Smart Object _Info")
+            procedure.set_menu_label(_("Smart Object _Info"))
             procedure.set_documentation(
-                "Show status of all Smart Objects in this image",
-                "Lists all smart objects with their mode (Linked/Embedded) and file status.",
+                _("Show status of all Smart Objects in this image"),
+                _("Lists all smart objects with their mode (Linked/Embedded) and file status."),
                 name,
             )
         elif name == CLEANUP_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.ALWAYS)
-            procedure.set_menu_label("Clean_up Unused Files")
+            procedure.set_menu_label(_("Clean_up Unused Files"))
             procedure.set_documentation(
-                "Move unused smart object files to Trash",
-                "Moves orphaned files in the smart objects folder not referenced by any open image to Trash.",
+                _("Move unused smart object files to Trash"),
+                _("Moves orphaned files in the smart objects folder not referenced by any open image to Trash."),
                 name,
             )
         elif name == RESTORE_PROC:
             procedure.set_documentation(
-                "Restore smart object contents from the embedded parasite",
-                "Writes each smart object's parasite back to its file on disk.",
+                _("Restore smart object contents from the embedded parasite"),
+                _("Writes each smart object's parasite back to its file on disk."),
                 name,
             )
         elif name == EXPORT_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("E_xport Contents...")
+            procedure.set_menu_label(_("E_xport Contents..."))
             procedure.set_documentation(
-                "Export the selected smart object's contents to a file",
-                "Saves a copy of the smart object's internal XCF or image file to a chosen location.",
+                _("Export the selected smart object's contents to a file"),
+                _("Saves a copy of the smart object's internal XCF or image file to a chosen location."),
                 name,
             )
             procedure.add_file_argument(
                 "file",
-                "_Save As",
-                "Destination file",
+                _("_Save As"),
+                _("Destination file"),
                 Gimp.FileChooserAction.SAVE,
                 False,
                 None,
@@ -1639,16 +1637,16 @@ class SmartObjects(Gimp.PlugIn):
             )
         elif name == RELINK_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("Re_link to File...")
+            procedure.set_menu_label(_("Re_link to File..."))
             procedure.set_documentation(
-                "Relink the selected smart object to another file",
-                "Points the selected link layer at another image file, keeping its mode.",
+                _("Relink the selected smart object to another file"),
+                _("Points the selected link layer at another image file, keeping its mode."),
                 name,
             )
             procedure.add_file_argument(
                 "file",
-                "_File",
-                "Image file to show",
+                _("_File"),
+                _("Image file to show"),
                 Gimp.FileChooserAction.OPEN,
                 False,
                 None,
@@ -1656,16 +1654,16 @@ class SmartObjects(Gimp.PlugIn):
             )
         elif name == REPLACE_PROC:
             procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
-            procedure.set_menu_label("_Replace Contents...")
+            procedure.set_menu_label(_("_Replace Contents..."))
             procedure.set_documentation(
-                "Show another file in the selected smart object",
-                "Points the selected link layer at another image file.",
+                _("Show another file in the selected smart object"),
+                _("Points the selected link layer at another image file."),
                 name,
             )
             procedure.add_file_argument(
                 "file",
-                "_File",
-                "Image file to show",
+                _("_File"),
+                _("Image file to show"),
                 Gimp.FileChooserAction.OPEN,
                 False,
                 None,
