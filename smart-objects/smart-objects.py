@@ -18,6 +18,7 @@
 #   Layer > Smart Object > Save & Sync Smart Objects
 #   Layer > Smart Object > Smart Object Info
 #   Layer > Smart Object > Cleanup Unused Files
+#   Layer > Smart Object > Filter Mask > Add / Sync / Remove Filter Mask
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -36,11 +37,19 @@ import shutil
 import tempfile
 import time
 import json
+import random
+import struct
+import uuid
 
 import gi
 
 gi.require_version("Gimp", "3.0")
 from gi.repository import Gimp
+try:
+    gi.require_version("Gegl", "0.4")
+    from gi.repository import Gegl
+except (ValueError, ImportError):
+    Gegl = None
 from gi.repository import GLib, GObject, Gio
 
 import gettext
@@ -79,6 +88,8 @@ except AttributeError:
 
 
 def _log_error(context, exc):
+    if exc.__class__.__name__ == "MaskGone":
+        return
     print(f"[smart-objects] {context}: {exc}", file=sys.stderr)
 
 
@@ -1301,6 +1312,1167 @@ def save_sync(procedure, image):
     return success(procedure)
 
 
+
+# =========================================================================== #
+# Smart Filter Mask (merged from the smart-filter-mask plug-in)
+#
+# A Photoshop-style filter mask shared by every non-destructive filter that sits
+# between the GEGL ops hexsian:smart-fx-begin and hexsian:smart-fx-end (see
+# gegl-ops/). The mask is the layer's own layer mask, kept disabled; the watcher
+# below writes it to a raw .hxm file whenever it changes and End reads that file.
+# White = filtered, black = original.
+# =========================================================================== #
+
+class MaskGone(Exception):
+    """The mask was removed from the image (Ctrl+Z) while we were about to read it."""
+
+
+BEGIN_OP = "hexsian:smart-fx-begin"
+END_OP = "hexsian:smart-fx-end"
+
+FM_ADD_PROC = "smart-filter-mask-add"
+FM_SYNC_PROC = "smart-filter-mask-sync"
+FM_REMOVE_PROC = "smart-filter-mask-remove"
+FM_WATCHER_PROC = "smart-filter-mask-watcher"
+
+FM_MENU = "<Image>/Layer/Smart Object/Filter Mask"
+FM_LAYERS_MENU = "<Layers>/Layers Menu/Smart Object/Filter Mask"
+
+FM_PARASITE = "gimp-smart-filter-mask"
+
+MASK_EXT = ".hxm"
+MASK_MAGIC = b"HXM3"
+MASK_HEADER = struct.Struct("<4s9I")    # magic, stored w, h, layer w, h, generation, dirty x, y, w, h (little-endian)
+MAX_TRACK_PIXELS = 120_000_000   # above this the mask is not kept in RAM for diffs/windows (no live mode)
+FM_DEBUG = os.environ.get("SMART_FILTER_MASK_DEBUG") is not None
+CACHE_MAX_AGE_S = 30 * 24 * 3600        # unused mask files older than this are pruned
+
+# default: End is moved back on top only when you select the mask or run Sync.
+# SMART_FILTER_MASK_AUTO_ORDER=always also checks every 2 s (closes open filter dialogs)
+REORDER_UNDO = os.environ.get("SMART_FILTER_MASK_REORDER_UNDO", "") == "1"
+AUTO_ORDER_ALWAYS = os.environ.get("SMART_FILTER_MASK_AUTO_ORDER", "") == "always"
+
+BAND_BYTES = 4_000_000   # while painting, one band of rows of about this size is checked every tick
+FULL_VERIFY_S = 1.5      # while painting, read the whole mask this often to catch changes outside the window
+# Measured on 3.2.8 (33 MP): right after a write, while GIMP is rendering, a whole-mask read took
+# 140-430 ms and a 1.4 MP window 165 ms; on an idle GIMP the whole mask takes 55-60 ms. Window
+# reads (tile-aligned) are ON; SMART_FILTER_MASK_WINDOW=0 turns them off.
+USE_WINDOW = os.environ.get("SMART_FILTER_MASK_WINDOW", "1") != "0"
+READ_BUDGET_S = 0.04      # a window/band read should take about this long: its size follows the measured cost
+MIN_MARGIN = 128          # smallest margin around the last change (one tile column)
+IDLE_BAND_S = 0.06        # at rest the mask is checked band by band this often (a whole-mask read costs
+                          # 100-150 ms of GIMP's main thread, 2.5 times a second, even when nothing happens)
+IDLE_FULL_S = 10.0        # ... and read whole this often as a safety net
+FAST_TICK_MS = 25         # watcher period while a layer mask is being edited
+LIVE_SYNC = os.environ.get("SMART_FILTER_MASK_LIVE", "1") != "0"   # 0 = wait until the stroke ends
+TICK_MS = 400            # watcher period
+RESCAN_S = 2.0           # how often to look for new/removed masked layers
+FALLBACK_READ_S = 2.0    # mask read period when we cannot tell if the mask is active
+REFRESH_DELAY_MS = 400   # second layer.update() (verified: the first alone can lag)
+
+
+# --------------------------------------------------------------------------- #
+# Pure helpers (unit-tested without GIMP)
+# --------------------------------------------------------------------------- #
+
+HEARTBEAT_NAME = "watcher.alive"     # touched by the watcher about once a second; the guard plug-in reads it
+
+
+def heartbeat_path():
+    return os.path.join(cache_dir(), HEARTBEAT_NAME)
+
+
+def touch_heartbeat():
+    try:
+        os.makedirs(cache_dir(), exist_ok=True)
+        with open(heartbeat_path(), "a"):
+            pass
+        os.utime(heartbeat_path(), None)
+    except OSError:
+        pass
+
+
+def cache_dir():
+    return os.path.join(GLib.get_user_cache_dir(), "gimp-smart-filter-mask")
+
+
+def new_tag():
+    """Unique per masked layer; stored in Begin, End and the layer parasite."""
+    return uuid.uuid4().hex[:12]
+
+
+def mask_path_for(tag, folder=None):
+    return os.path.join(folder or cache_dir(), "%s%s" % (tag, MASK_EXT))
+
+
+def end_needs_move(ops):
+    """ops: operation names in the order Layer.get_filters() returns them.
+
+    Begin is always created first (below), End second (above). The list order is
+    not documented (UNVERIFIED), so deduce the direction from where Begin sits:
+    if Begin comes before End the list runs bottom -> top, so End must be last;
+    otherwise it runs top -> bottom, so End must be first.
+    Returns None when the pair is incomplete, else True/False."""
+    try:
+        b = ops.index(BEGIN_OP)
+        e = ops.index(END_OP)
+    except ValueError:
+        return None
+    return e != (len(ops) - 1 if b < e else 0)
+
+
+class Debounce:
+    """Turn a stream of signatures into 'sync now' decisions.
+
+    Sync only once the signature has been the same for two consecutive ticks
+    (the stroke is finished), and only if it differs from what was last synced.
+    A brand-new tracker (synced=None) syncs once on first sight, which also
+    regenerates a missing cache file after reopening an XCF."""
+
+    def __init__(self):
+        self.last = None
+        self.synced = None
+
+    def feed(self, sig, immediate=False):
+        """immediate=True: sync on the first changed signature (live feedback while
+        painting or erasing) instead of waiting for it to settle."""
+        if immediate and sig != self.synced:
+            self.last = self.synced = sig
+            return True
+        if sig == self.synced:
+            self.last = sig
+            return False
+        if sig != self.last:
+            self.last = sig
+            return False
+        self.synced = sig
+        return True
+
+    def mark_synced(self, sig):
+        self.last = sig
+        self.synced = sig
+
+
+def should_read_mask(forced, mask_active, now, last_read):
+    """Reading a whole mask is not free: do it when forced (new layer, size
+    change), when the mask is the active component, or - if we cannot tell
+    (mask_active is None) - at most every FALLBACK_READ_S seconds."""
+    if forced or mask_active:
+        return True
+    if mask_active is None:
+        return (now - last_read) >= FALLBACK_READ_S
+    return False
+
+
+def mask_signature(w, h, data):
+    return (w, h, zlib.crc32(data))
+
+
+def next_read_delay(elapsed, factor=0.5):
+    """Pause after a read, proportional to how long it took, so a slow whole-mask read never
+    piles up. Window reads use factor 0: they are cheap, and when one is slow it is because
+    GIMP is busy painting, which waiting longer does not help (measured: a 3x back-off after
+    a 230 ms read made updates arrive 300-800 ms apart)."""
+    return max(0.0, factor * elapsed)
+
+
+def mask_header(w, h, gen=0, dirty=None):
+    """The 40-byte header of a mask file: magic, width, height, layer width, layer height
+    (the mask always has the layer's size), generation, dirty rectangle x, y, w, h
+    (uint32 little-endian). dirty = what changed since generation - 1; None or zero size
+    = unknown, treat as everything. The pixels follow: w*h bytes, row by row, top to
+    bottom. Raw on purpose: no PNG codec, no colour management, and the op reads it
+    through GIO so non-ASCII paths work on every OS."""
+    dx, dy, dw, dh = dirty if dirty else (0, 0, 0, 0)
+    return MASK_HEADER.pack(MASK_MAGIC, w, h, w, h, gen & 0xFFFFFFFF, dx, dy, dw, dh)
+
+
+def file_generation(path):
+    """Generation stored in a mask file, None if it cannot be read."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(MASK_HEADER.size)
+        if len(head) != MASK_HEADER.size:
+            return None
+        fields = MASK_HEADER.unpack(head)
+        return fields[5] if fields[0] == MASK_MAGIC else None
+    except (OSError, struct.error):
+        return None
+
+
+def diff_rect(prev, new, w, h, stripe=16):
+    """Exact bounding box (x, y, w, h) of the bytes that differ between two w*h 8-bit
+    images, None if identical. Stripes of rows are compared with memcmp-speed slice
+    equality; only differing rows are examined, with big-integer XOR to find the
+    first and last differing byte (about 20 us per 10000-byte row)."""
+    if prev == new:
+        return None
+    a, b = prev, new          # bytes slices compare with memcmp (memoryview slices do not)
+    y0 = y1 = None
+    x0, x1 = w, -1
+    for ys in range(0, h, stripe):
+        ye = min(ys + stripe, h)
+        if a[ys * w:ye * w] == b[ys * w:ye * w]:
+            continue
+        for y in range(ys, ye):
+            o = y * w
+            ra, rb = a[o:o + w], b[o:o + w]
+            if ra == rb:
+                continue
+            if y0 is None:
+                y0 = y
+            y1 = y
+            x = int.from_bytes(ra, "big") ^ int.from_bytes(rb, "big")
+            lo = w - (x.bit_length() + 7) // 8                 # first differing byte
+            hi = w - 1 - ((x & -x).bit_length() - 1) // 8      # last differing byte
+            if lo < x0:
+                x0 = lo
+            if hi > x1:
+                x1 = hi
+    if y0 is None:
+        return None
+    return (x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+
+
+def expand_rect(r, w, h, min_margin=512, max_margin=768, tile=(128, 64)):
+    """Grow a changed rectangle: the next change of a stroke is almost always near it.
+    The result is aligned to GIMP's 128x64 tile grid (a whole-tile read is the cheap one)."""
+    x, y, rw, rh = r
+    mx, my = max(min_margin, min(2 * rw, max_margin)), max(min_margin, min(2 * rh, max_margin))
+    tx, ty = tile
+    x0, y0 = max(0, (x - mx) // tx * tx), max(0, (y - my) // ty * ty)
+    x1 = min(w, -(-(x + rw + mx) // tx) * tx)
+    y1 = min(h, -(-(y + rh + my) // ty) * ty)
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
+def fit_window(dirty, prev_center, w, h, cost, budget=READ_BUDGET_S):
+    """Window to read next: around `dirty`, with a margin that follows how far the last
+    change moved (a fast stroke needs more room), then shrunk until the read is predicted
+    to fit `budget` seconds. cost = measured seconds per pixel. While GIMP is busy a read
+    costs about 0.3 ms per tile, so a 4.5 MP window took 180-490 ms for a change of 0.3 MP;
+    a smaller window is read sooner, the stroke moves less between two reads, and that in
+    turn lets the window stay small. Also returns the centre of `dirty` for the next call."""
+    cx, cy = dirty[0] + dirty[2] // 2, dirty[1] + dirty[3] // 2
+    if prev_center is None:
+        m = 256
+    else:
+        m = int(1.5 * max(abs(cx - prev_center[0]), abs(cy - prev_center[1])))
+    m = max(MIN_MARGIN, min(768, m))
+    limit = budget / cost if cost and cost > 0 else None
+    while True:
+        rect = expand_rect(dirty, w, h, min_margin=m, max_margin=m)
+        if limit is None or rect[2] * rect[3] <= limit or m <= MIN_MARGIN:
+            return rect, (cx, cy)
+        m = max(MIN_MARGIN, m * 3 // 4)
+
+
+def band_budget(cost, budget=READ_BUDGET_S):
+    """Bytes of one scan band: what fits the time budget, between 0.5 MB and BAND_BYTES."""
+    if not cost or cost <= 0:
+        return BAND_BYTES
+    return int(max(500_000, min(BAND_BYTES, budget / cost)))
+
+
+def band_rect(w, h, y, budget=BAND_BYTES):
+    """The next band of whole rows to check (about `budget` bytes, 64-row aligned) and
+    the row where the following band starts (wraps to 0 after the last one)."""
+    rows = max(64, (budget // max(1, w)) // 64 * 64)
+    rows = min(rows, h)
+    y = y if 0 <= y < h else 0
+    rows = min(rows, h - y)
+    nxt = y + rows
+    return (0, y, w, rows), (nxt if nxt < h else 0)
+
+
+def extract_window(data, w, rect):
+    x, y, rw, rh = rect
+    return b"".join(data[(y + j) * w + x:(y + j) * w + x + rw] for j in range(rh))
+
+
+def patch_window(buf, w, rect, win):
+    """Replace the rectangle of the bytearray buf by win, in place (no 33 MB copy)."""
+    x, y, rw, rh = rect
+    for j in range(rh):
+        o = (y + j) * w + x
+        buf[o:o + rw] = win[j * rw:(j + 1) * rw]
+
+
+def write_atomic(path, payload, replace=os.replace, sleep=time.sleep, tries=8):
+    """Write to a temp file in the same folder, then rename over path, so the GEGL op
+    never sees a half-written file. payload is bytes or a list of bytes-like chunks
+    (header + pixels are written one after the other: no concatenated copy in RAM).
+    On Windows the rename fails while the op has the file open: retry briefly."""
+    chunks = [payload] if isinstance(payload, (bytes, bytearray, memoryview)) else payload
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    try:
+        with open(tmp, "wb") as fh:
+            for chunk in chunks:
+                fh.write(chunk)
+        for i in range(tries):
+            try:
+                replace(tmp, path)
+                return True
+            except PermissionError:
+                sleep(0.02 * (i + 1))
+        return False
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def prune_cache(folder, now=None, max_age=CACHE_MAX_AGE_S):
+    """Delete mask files nobody has touched for a long time (closed or deleted
+    layers). A reopened XCF recreates its file on first sight, so this is safe."""
+    now = time.time() if now is None else now
+    removed = 0
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    for n in names:
+        if not (n.endswith(MASK_EXT) or n.endswith(".png") or n.endswith(".tmp")):
+            continue
+        fp = os.path.join(folder, n)
+        try:
+            if now - os.path.getmtime(fp) > max_age:
+                os.remove(fp)
+                removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+# --------------------------------------------------------------------------- #
+# GIMP helpers
+# --------------------------------------------------------------------------- #
+
+def _op_name(f):
+    """Operation name of a drawable filter. UNVERIFIED: get_operation_name();
+    get_name() is the fallback (the popover label contains the op name)."""
+    for getter in ("get_operation_name", "get_name"):
+        fn = getattr(f, getter, None)
+        if callable(fn):
+            try:
+                n = fn()
+            except Exception:
+                continue
+            if n:
+                return n
+    return ""
+
+
+def _match_op(name, op):
+    return name == op or (op in name)
+
+
+def op_names(layer):
+    try:
+        return [_op_name(f) for f in layer.get_filters()]
+    except Exception:
+        return []
+
+
+def find_filters(layer):
+    """Return (begin, end) filters of layer, either may be None."""
+    begin = end = None
+    try:
+        for f in layer.get_filters():
+            n = _op_name(f)
+            if _match_op(n, BEGIN_OP):
+                begin = f
+            elif _match_op(n, END_OP):
+                end = f
+    except Exception as e:
+        _log_error("find_filters", e)
+    return begin, end
+
+
+def has_filter_mask(layer):
+    b, e = find_filters(layer)
+    return b is not None and e is not None
+
+
+def _read_tag(layer):
+    p = layer.get_parasite(FM_PARASITE)
+    if p is None:
+        return None
+    try:
+        return json.loads(bytes(p.get_data()).decode("utf-8")).get("tag")
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def _write_tag(layer, tag):
+    data = json.dumps({"tag": tag, "v": 1}, separators=(",", ":")).encode("utf-8")
+    return layer.attach_parasite(Gimp.Parasite.new(FM_PARASITE, _PERSISTENT, data))
+
+
+def _set_config(config, props):
+    """Set GEGL op properties on a filter config. 'mask-path' may expect a plain
+    string or a Gio.File depending on the binding (UNVERIFIED): try both."""
+    for key, value in props.items():
+        try:
+            config.set_property(key, value)
+        except (TypeError, ValueError):
+            if isinstance(value, str) and "path" in key:
+                config.set_property(key, Gio.File.new_for_path(value))
+            else:
+                raise
+
+
+class _NoUndo:
+    """Keep housekeeping edits (moving End, fixing a path) out of the undo history.
+    UNVERIFIED: Image.undo_freeze()/undo_thaw() exist and behave like that."""
+
+    def __init__(self, image):
+        self.image = image
+        self.frozen = False
+
+    def __enter__(self):
+        try:
+            self.frozen = bool(self.image.undo_freeze())
+        except Exception:
+            self.frozen = False
+        return self
+
+    def __exit__(self, *exc):
+        if self.frozen:
+            try:
+                self.image.undo_thaw()
+            except Exception as e:
+                _log_error("undo_thaw", e)
+        return False
+
+
+def new_filter(layer, op, name, props):
+    f = Gimp.DrawableFilter.new(layer, op, name)
+    if f is None:
+        raise RuntimeError(_("operation %s is not available") % op)
+    _set_config(f.get_config(), props)
+    f.update()
+    return f
+
+
+_alive_at = [0.0]
+ALIVE_EVERY_S = 0.0      # the mask is checked before every chunk (0 = no throttling)
+CHUNK_PX = 131072        # pixels per chunk (16 tiles): a removal is only fatal inside the chunk being fetched
+CHUNK_COLS = 2048
+
+
+def mask_alive(mask, force=False):
+    """False when the mask is no longer part of an image. GIMP KILLS a plug-in that asks for
+    tiles of a drawable that was removed from the image, and Ctrl+Z removes a layer mask:
+    seen as 'tried reading from drawable N which was removed from the image (killing)',
+    after which the watcher was gone for the rest of the session. A read takes up to
+    0.3-0.5 s while GIMP is busy, so the check is repeated during it. UNVERIFIED: is_attached()."""
+    now = time.monotonic()
+    if not force and now - _alive_at[0] < ALIVE_EVERY_S:
+        return True
+    _alive_at[0] = now
+    fn = getattr(mask, "is_attached", None) or getattr(mask, "is_valid", None)
+    if not callable(fn):
+        return True
+    try:
+        return bool(fn())
+    except Exception:
+        return False
+
+
+def _read_grey(mask, x, y, w, h):
+    """Pixels of a rectangle as 8-bit grey, read in chunks of about CHUNK_PX pixels (whole
+    tile rows, at most CHUNK_COLS wide) with mask_alive() before each chunk: the removal of
+    the mask by Ctrl+Z / a jump in the Undo History is only fatal while a chunk is fetched."""
+    if not mask_alive(mask, force=True):
+        raise MaskGone()
+    buf = mask.get_buffer()
+    cols = min(w, CHUNK_COLS)
+    rows = max(64, CHUNK_PX // max(1, cols) // 64 * 64)
+
+    def fetch(cx, cy, cw, ch):
+        d = buf.get(Gegl.Rectangle.new(cx, cy, cw, ch), 1.0, "Y u8", Gegl.AbyssPolicy.NONE)
+        return d if isinstance(d, bytes) else bytes(d)
+
+    if cols == w:
+        parts = []
+        yy = y
+        while yy < y + h:
+            if not mask_alive(mask):
+                raise MaskGone()
+            ch = min(rows, y + h - yy)
+            parts.append(fetch(x, yy, w, ch))
+            yy += ch
+        return parts[0] if len(parts) == 1 else b"".join(parts)
+    out = bytearray(w * h)
+    yy = y
+    while yy < y + h:
+        ch = min(rows, y + h - yy)
+        xx = x
+        while xx < x + w:
+            if not mask_alive(mask):
+                raise MaskGone()
+            cw = min(cols, x + w - xx)
+            d = fetch(xx, yy, cw, ch)
+            for r in range(ch):
+                o = (yy - y + r) * w + (xx - x)
+                out[o:o + cw] = d[r * cw:(r + 1) * cw]
+            xx += cw
+        yy += ch
+    return bytes(out)
+
+
+def read_mask_data(mask):
+    """(width, height, bytes) of the layer mask as 8-bit grey, in the mask's own
+    values (what Show Layer Mask displays). One read feeds both the change
+    detector and the export. UNVERIFIED: Gegl.Buffer.get returns bytes."""
+    _ensure_gegl()
+    t0 = time.monotonic()
+    w, h = mask.get_width(), mask.get_height()
+    data = _read_grey(mask, 0, 0, w, h)
+    if FM_DEBUG:
+        sys.stderr.write("[smart-filter-mask] read %dx%d: %.0f ms\n" % (w, h, (time.monotonic() - t0) * 1000))
+    return w, h, data
+
+
+_written = {}      # path -> (generation, w, h, dirty) of the last file THIS process wrote
+
+
+def last_dirty(path):
+    rec = _written.get(path)
+    return rec[3] if rec else None
+
+
+def export_mask(layer, path, data=None, dirty=None):
+    """Write the layer mask to path (see mask_header). The mask always starts at the
+    layer's own (0,0), whatever the layer offset or rotation. data = the result of
+    read_mask_data when the caller already has it. dirty = rectangle that changed since
+    the file this process wrote before (None = unknown: End redraws everything).
+    The first write of a process, and every write from the menu command (a different
+    process), gets a random generation, so End can never mistake it for the next one."""
+    mask = layer.get_mask()
+    if mask is None:
+        return False
+    w, h, raw = data if data is not None else read_mask_data(mask)
+    prev = _written.get(path)
+    if dirty is not None and not (prev and prev[1:3] == (w, h)):
+        dirty = None
+    gen = ((prev[0] + 1) & 0xFFFFFFFF) or 1 if prev else (random.getrandbits(31) | 1)
+    t0 = time.monotonic()
+    ok = write_atomic(path, [mask_header(w, h, gen, dirty), raw])
+    if ok:
+        _written[path] = (gen, w, h, dirty)
+    else:
+        _written.pop(path, None)
+    if FM_DEBUG:
+        sys.stderr.write("[smart-filter-mask] [%.3f] wrote gen %d %dx%d (%s): %.0f ms\n" % (time.monotonic(), gen, w, h, dirty, (time.monotonic() - t0) * 1000))
+    return ok
+
+
+def read_mask_window(mask, rect):
+    """Bytes of just a rectangle of the mask (same values as read_mask_data)."""
+    _ensure_gegl()
+    x, y, rw, rh = rect
+    t0 = time.monotonic()
+    data = _read_grey(mask, x, y, rw, rh)
+    if len(data) != rw * rh:
+        raise ValueError("window read gave %d bytes, expected %d" % (len(data), rw * rh))
+    if FM_DEBUG:
+        sys.stderr.write("[smart-filter-mask] window read %s: %.0f ms\n" % (rect, (time.monotonic() - t0) * 1000))
+    return data
+
+
+_late = {}       # layer id -> [timer id, union rect or None (= whole layer)]
+
+
+def _union(a, b):
+    if a is None or b is None:
+        return None
+    x0, y0 = min(a[0], b[0]), min(a[1], b[1])
+    x1, y1 = max(a[0] + a[2], b[0] + b[2]), max(a[1] + a[3], b[1] + b[3])
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
+def refresh_layer(layer, rect=None):
+    """Verified: layer.update() makes GIMP redraw once the End op has been invalidated by
+    its file monitor. A second update follows after a short delay, but only ONCE per quiet
+    period: while you paint it is pushed back by every change (measured: with a second
+    update after every change, GIMP rendered the area three times per change - the update,
+    End's trailing invalidate and this one - and a read of the mask then waited 300-390 ms).
+    rect = (x, y, w, h) limits the redraw to what changed (UNVERIFIED for partial)."""
+    if rect is not None and not (rect[2] > 0 and rect[3] > 0):
+        rect = None
+
+    def _upd(r):
+        try:
+            if r:
+                layer.update(*r)
+            else:
+                layer.update(0, 0, layer.get_width(), layer.get_height())
+            Gimp.displays_flush()
+        except Exception as e:
+            _log_error("refresh_layer", e)
+
+    _upd(rect)
+    try:
+        lid = layer.get_id()
+    except Exception:
+        lid = id(layer)
+    pending = _late.get(lid)
+    union = rect
+    if pending:
+        union = _union(pending[1], rect)
+        try:
+            GLib.source_remove(pending[0])
+        except Exception:
+            pass
+
+    def _late_update():
+        _late.pop(lid, None)
+        _upd(union)
+        return False
+
+    _late[lid] = [GLib.timeout_add(REFRESH_DELAY_MS, _late_update), union]
+
+
+def mask_is_active(image, mask):
+    """True/False if the layer mask is the selected drawable, None if unknown.
+    UNVERIFIED: get_selected_drawables() contains the mask when it is the active
+    component."""
+    try:
+        ids = [d.get_id() for d in image.get_selected_drawables()]
+    except Exception:
+        return None
+    if not ids:
+        return None
+    return mask.get_id() in ids
+
+
+_gegl_ready = [False]
+
+
+def _ensure_gegl():
+    """The plug-in process does not initialise GEGL (seen: has_operation asserts).
+    Reading pixels through Gegl.Buffer may need it. UNVERIFIED: Gegl.init(None)."""
+    if _gegl_ready[0]:
+        return
+    _gegl_ready[0] = True
+    try:
+        Gegl.init(None)
+    except Exception as e:
+        _log_error("Gegl.init", e)
+
+
+def read_mask_signature(layer, mask, with_sig=True):
+    """Returns (signature, data) or (None, None). data goes to sync_layer so the
+    mask is read from GIMP only once per change. with_sig=False skips the crc32
+    (about 15 ms for 33 MP) and returns True in its place."""
+    try:
+        data = read_mask_data(mask)
+        return (mask_signature(*data) if with_sig else True), data
+    except Exception as e:
+        _log_error("read_mask_signature", e)
+        return None, None
+
+
+def ensure_end_last(layer):
+    """Keep End above every other filter (so filters added later are masked).
+    GIMP appends new filters on top, i.e. after End. UNVERIFIED: no reorder API is
+    known to us, so End is recreated (same tag/path/amount/blend/opacity) and
+    appended again, after deleting the old one with DrawableFilter.delete().
+    Returns True if something was moved."""
+    names = op_names(layer)
+    if not end_needs_move(names):
+        return False
+    _begin, end = find_filters(layer)
+    if end is None:
+        return False
+    cfg = end.get_config()
+    props = {}
+    for key in ("tag", "mask-path", "amount"):
+        try:
+            props[key] = cfg.get_property(key)
+        except Exception:
+            pass
+    keep = {}
+    for getter in ("get_opacity", "get_blend_mode", "get_visible"):
+        fn = getattr(end, getter, None)
+        if callable(fn):
+            try:
+                keep[getter[4:]] = fn()
+            except Exception:
+                pass
+    name = end.get_name() if hasattr(end, "get_name") else _("Smart Filter Mask")
+    # Default: silent (undo frozen). Pushing an undo step here would wipe the REDO history:
+    # End is moved right when the mask gets selected, which is exactly what happens while you
+    # walk back and forth in the undo history. The undo history still names the old End, so
+    # after Ctrl+Z to the base a leftover End is removed by cleanup_orphan_end().
+    # SMART_FILTER_MASK_REORDER_UNDO=1 records the move as one undo step instead.
+    image = layer.get_image()
+    if not REORDER_UNDO:
+        with _NoUndo(image):
+            return _recreate_end(layer, end, name, props, keep)
+    image.undo_group_start()
+    try:
+        return _recreate_end(layer, end, name, props, keep)
+    finally:
+        image.undo_group_end()
+
+
+def cleanup_orphan_end(layer):
+    """After Ctrl+Z to the base, the End that was moved silently is still on the layer while
+    Begin and the mask are gone (the tag parasite may stay: GIMP reported "Can't undo Attach
+    Parasite"). An End without Begin does nothing useful and add_filter_mask always appends Begin
+    first: delete it (silently), so redo can put the original filters back."""
+    begin, end = find_filters(layer)
+    if end is None or begin is not None:
+        return False
+    try:
+        with _NoUndo(layer.get_image()):
+            end.delete()
+    except Exception as e:
+        _log_error("cleanup orphan End", e)
+        return False
+    if FM_DEBUG:
+        sys.stderr.write("[smart-filter-mask] removed a leftover End after undo\n")
+    return True
+
+
+def _recreate_end(layer, end, name, props, keep):
+    new = new_filter(layer, END_OP, name, props)
+    for key, setter in (("opacity", "set_opacity"), ("blend_mode", "set_blend_mode"), ("visible", "set_visible")):
+        fn = getattr(new, setter, None)
+        if key in keep and callable(fn):
+            try:
+                fn(keep[key])
+            except Exception:
+                pass
+    end.delete()
+    layer.append_filter(new)
+    return True
+
+
+# --------------------------------------------------------------------------- #
+# Commands
+# --------------------------------------------------------------------------- #
+
+def add_filter_mask(procedure, image, layer):
+    if isinstance(layer, Gimp.GroupLayer):
+        return error(procedure, _("Filter masks are not supported on layer groups."))
+    if has_filter_mask(layer):
+        return error(procedure, _("This layer already has a filter mask."))
+
+    tag = new_tag()
+    path = mask_path_for(tag)
+    # Ask GIMP's core to create the filters BEFORE changing anything: this is the
+    # real test that the two GEGL ops are installed. (Gegl.has_operation() is not
+    # usable here: GEGL is not initialised inside a plug-in process.)
+    try:
+        begin = new_filter(layer, BEGIN_OP, _("Smart Filter Begin"), {"tag": tag})
+        end = new_filter(layer, END_OP, _("Smart Filter Mask"),
+                         {"tag": tag, "mask-path": path, "amount": 1.0})
+    except Exception as e:
+        _log_error("create filters", e)
+        return error(procedure, _(
+            "GIMP could not create the Smart FX filters (%s). Make sure smart-fx-begin.so and "
+            "smart-fx-end.so are in GIMP's GEGL plug-in folder and restart GIMP.") % e)
+
+    image.undo_group_start()
+    try:
+        mask = layer.get_mask()
+        if mask is None:
+            mask = layer.create_mask(Gimp.AddMaskType.WHITE)
+            layer.add_mask(mask)
+        layer.set_apply_mask(False)       # the mask is only a paint surface
+        if not export_mask(layer, path):  # the file must exist before End reads it
+            return error(procedure, _("Could not write the mask file %s") % path)
+        layer.append_filter(begin)
+        layer.append_filter(end)
+    finally:
+        image.undo_group_end()
+    # The tag is bookkeeping, not an edit: recorded outside the undo history it cannot
+    # trigger GIMP's "Can't undo Attach Parasite to Item" warning when Add Filter Mask is
+    # undone. A tag left on the layer after Ctrl+Z is harmless: filters decide, see
+    # has_filter_mask(), and the next Add Filter Mask overwrites it.
+    with _NoUndo(image):
+        _write_tag(layer, tag)
+    refresh_layer(layer)
+    Gimp.displays_flush()
+    return success(procedure)
+
+
+def sync_filter_mask(procedure, image, layer=None):
+    layers = [layer] if layer is not None else list(_iter_all_layers(image.get_layers()))
+    n = 0
+    for lyr in layers:
+        if not has_filter_mask(lyr):
+            continue
+        try:
+            ensure_end_last(lyr)
+            if sync_layer(lyr):
+                n += 1
+        except Exception as e:
+            _log_error("sync_filter_mask", e)
+    if layer is not None and n == 0:
+        return error(procedure, _("This layer has no filter mask."))
+    return success(procedure)
+
+
+def sync_layer(layer, data=None, dirty=None):
+    """Export the mask and make GIMP redraw. Returns True on success.
+    The file name comes from the layer's tag, so an XCF opened on another machine
+    (or after the cache was cleaned) is repaired: End's mask-path is rewritten."""
+    begin, end = find_filters(layer)
+    if end is None:
+        return False
+    tag = _read_tag(layer)
+    cfg = end.get_config()
+    try:
+        configured = cfg.get_property("mask-path")
+    except Exception:
+        configured = None
+    if hasattr(configured, "get_path"):
+        configured = configured.get_path()
+    path = mask_path_for(tag) if tag else configured
+    if not path:
+        return False
+    ok = export_mask(layer, path, data, dirty)
+    if ok and configured != path:
+        try:
+            with _NoUndo(layer.get_image()):
+                _set_config(cfg, {"mask-path": path})
+                end.update()
+        except Exception as e:
+            _log_error("repair mask-path", e)
+    if ok:
+        refresh_layer(layer, last_dirty(path))
+    return ok
+
+
+def remove_filter_mask(procedure, image, layer):
+    begin, end = find_filters(layer)
+    if begin is None and end is None:
+        return error(procedure, _("This layer has no filter mask."))
+    path = None
+    if end is not None:
+        try:
+            path = end.get_config().get_property("mask-path")
+            if hasattr(path, "get_path"):
+                path = path.get_path()
+        except Exception:
+            path = None
+    image.undo_group_start()
+    try:
+        for f in (begin, end):
+            if f is not None:
+                f.delete()               # UNVERIFIED method name
+        if layer.get_mask() is not None:
+            layer.remove_mask(Gimp.MaskApplyMode.DISCARD)
+        try:
+            layer.detach_parasite(FM_PARASITE)
+        except Exception:
+            pass
+    finally:
+        image.undo_group_end()
+    if path:
+        _written.pop(path, None)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    Gimp.displays_flush()
+    return success(procedure)
+
+
+# --------------------------------------------------------------------------- #
+# Background watcher
+# --------------------------------------------------------------------------- #
+
+class LayerState:
+    def __init__(self, path=None):
+        self.path = path
+        self.debounce = Debounce()    # only used when LIVE_SYNC is off or the mask is huge
+        self.geom = None
+        self.forced = True            # first sight: read + sync once (restores the cache file)
+        self.last = None              # (w, h, bytes|bytearray): the mask as of our last read
+        self.win = None               # rectangle around the last change: all that is read while painting
+        self.last_full = 0.0
+        self.win_until = 0.0          # painting mode lasts until this time (renewed by every change)
+        self.idle = 0                 # consecutive ticks without a change (polling slows down)
+        self.scan_y = 0               # next row band to check for changes outside the window
+        self.cost = 1e-8              # measured seconds per pixel of a window/band read (moving average)
+        self.center = None            # centre of the last change (how fast the stroke moves)
+        self.last_read = 0.0
+        self.next_read = 0.0          # adaptive back-off for big masks
+        self.was_active = False
+        self.misordered = 0           # consecutive rescans in which End was not on top
+        self.verify = False           # one more look at the mask, as a normal diff (after leaving the mask)
+        self.fresh = True             # first sight of the layer (new layer, or back from an Undo History jump)
+
+
+def _reorder(layer, reorder_ok):
+    """Move End back on top. Never run while a filter dialog may be open: GIMP shows
+    the dialog's preview as a filter on top of the stack, which looks exactly like
+    a misplaced End, and changing the stack closes the dialog."""
+    try:
+        if ensure_end_last(layer):
+            refresh_layer(layer)
+    except Exception as e:
+        reorder_ok[0] = False
+        _log_error("auto order disabled", e)
+
+
+def _sync(lyr, st, data, dirty):
+    try:
+        sync_layer(lyr, data, dirty)
+    except Exception as e:
+        _log_error("watcher sync", e)
+
+
+def _check_region(st, mask, geom, rect):
+    """Read one rectangle of the mask and compare it with what we last saw. Returns the
+    changed part as a rectangle in mask coordinates, None if nothing changed, and the
+    bytes read."""
+    t0 = time.monotonic()
+    wb = read_mask_window(mask, rect)
+    x, y, rw, rh = rect
+    if rw * rh >= 100_000:
+        st.cost = max(1e-9, 0.6 * st.cost + 0.4 * (time.monotonic() - t0) / (rw * rh))
+    local = diff_rect(extract_window(st.last[2], geom[0], rect), wb, rw, rh)
+    if local is None:
+        return None, wb
+    return (x + local[0], y + local[1], local[2], local[3]), wb
+
+
+def _apply_change(st, lyr, geom, rect, wb, dirty, now):
+    if not isinstance(st.last[2], bytearray):
+        st.last = (geom[0], geom[1], bytearray(st.last[2]))     # once; then edited in place
+    patch_window(st.last[2], geom[0], rect, wb)
+    st.win, st.center = fit_window(dirty, st.center, geom[0], geom[1], st.cost)
+    st.win_until = now + FULL_VERIFY_S
+    st.idle = 0
+    _sync(lyr, st, st.last, dirty)
+
+
+def _watch_window(st, lyr, mask, geom, now):
+    """Painting: read only the (tile-aligned) rectangle around the last change, and when
+    nothing changed there, one band of rows (round robin) so a stroke that jumped out of
+    the window is still found within a fraction of a second, without ever reading the
+    whole mask in one go (a 33 MB read is the one that stalls for 200-700 ms while GIMP
+    paints). Returns True when the tick is handled, False to fall back to a full read."""
+    try:
+        dirty, wb = _check_region(st, mask, geom, st.win)
+        if dirty is not None:
+            _apply_change(st, lyr, geom, st.win, wb, dirty, now)
+            st.next_read = now
+            return True
+        band, st.scan_y = band_rect(geom[0], geom[1], st.scan_y, band_budget(st.cost))
+        dirty, wb = _check_region(st, mask, geom, band)
+        if dirty is not None:
+            _apply_change(st, lyr, geom, band, wb, dirty, now)
+            st.next_read = now
+            return True
+    except Exception as e:
+        _log_error("window read", e)
+        st.win = None
+        return False
+    st.idle += 1                       # quiet: poll less and less often (up to 120 ms apart)
+    st.next_read = now + min(0.12, 0.02 * st.idle)
+    return True
+
+
+def _watch_idle(st, lyr, mask, geom, now):
+    """At rest (no change for a while): one band of rows per tick, round robin, instead of
+    reading the whole mask. A stroke is found within one sweep (about half a second) and the
+    painting mode (windows around the change) takes over from there."""
+    try:
+        band, st.scan_y = band_rect(geom[0], geom[1], st.scan_y, band_budget(st.cost))
+        dirty, wb = _check_region(st, mask, geom, band)
+        if dirty is not None:
+            _apply_change(st, lyr, geom, band, wb, dirty, now)
+            st.next_read = now
+            return True
+    except Exception as e:
+        _log_error("idle band read", e)
+        st.win = None
+        return False
+    st.idle += 1
+    st.next_read = now + IDLE_BAND_S
+    return True
+
+
+def _watch_full(st, lyr, mask, geom, now):
+    # somebody else (the Sync command, another GIMP) wrote the file since we did: our
+    # picture of what End shows is wrong, so forget it and send everything
+    if st.path and st.last is not None:
+        gen = file_generation(st.path)
+        rec = _written.get(st.path)
+        if gen is not None and rec and gen != rec[0]:
+            st.last, st.win = None, None
+    sig, data = read_mask_signature(lyr, mask, with_sig=False)
+    st.next_read = now + next_read_delay(time.monotonic() - now)
+    if sig is None:
+        return
+    track = geom[0] * geom[1] <= MAX_TRACK_PIXELS
+    live = LIVE_SYNC and track
+    if st.last and st.last[:2] == data[:2] and st.last[2] == data[2] and not st.forced:
+        st.last_full = now
+        st.win, st.win_until = None, 0.0
+        st.idle += 1                # nothing is happening: whole-mask polling at most every 0.4 s
+        st.next_read = max(st.next_read, now + min(0.4, 0.05 * st.idle))
+        return                      # unchanged (a byte compare is cheaper than a crc)
+    old = st.last
+    st.idle = 0
+    st.last, st.last_full = (data if track else None), now
+    dirty = None
+    if old and old[:2] == data[:2] and not st.forced:
+        dirty = diff_rect(old[2], data[2], data[0], data[1])
+    if dirty and USE_WINDOW and live:
+        st.win, st.center = fit_window(dirty, st.center, data[0], data[1], st.cost)
+    else:
+        st.win = None
+    st.win_until = now + FULL_VERIFY_S
+    # live mode: any change syncs at once, so a unique value stands in for the crc
+    sig = ("live", now) if live else mask_signature(*data)
+    if st.debounce.feed(sig, immediate=live):
+        st.forced = False
+        _sync(lyr, st, data, dirty)
+
+
+def watch_layer(st, img, lyr, now, reorder_ok):
+    mask = lyr.get_mask()
+    if mask is None:
+        return
+    geom = (lyr.get_width(), lyr.get_height())
+    if st.geom != geom:
+        st.geom = geom
+        st.forced = True
+        st.last = st.win = None
+    if st.fresh:
+        st.fresh = False
+        # First sight: a new layer, or one that came back through the Undo History. Redo
+        # restores the filters in their ORIGINAL order, with the filters added later after
+        # End, where the mask does not reach them: put End on top before anything is painted.
+        if reorder_ok[0]:
+            _reorder(lyr, reorder_ok)
+    active = mask_is_active(img, mask)
+    if st.was_active and active is False:
+        # last look right after leaving the mask. A plain diff: when nothing changed it is
+        # not even written (a forced read wrote the whole mask and made GIMP redraw everything:
+        # 2-7 s of stalls on a 33 MP image every time the selection moved off the mask)
+        st.verify = True
+    if active and not st.was_active and reorder_ok[0]:
+        # selecting the mask already closes any filter dialog, so this is the one
+        # moment when moving End cannot disturb the user
+        _reorder(lyr, reorder_ok)
+    st.was_active = bool(active)
+    look = st.forced or st.verify
+    if not should_read_mask(look, active, now, st.last_read):
+        return
+    if now < st.next_read and not look:
+        return
+    st.last_read = now
+    verify, st.verify = st.verify, False
+    if USE_WINDOW and LIVE_SYNC and not look and st.last and st.last[:2] == geom:
+        if st.win and now < st.win_until:
+            if _watch_window(st, lyr, mask, geom, now):
+                return
+        elif now - st.last_full < IDLE_FULL_S:
+            if _watch_idle(st, lyr, mask, geom, now):
+                return
+    if FM_DEBUG:
+        why = "forced" if st.forced else "verify after leaving the mask" if verify else (
+            "no previous picture" if not st.last else "size changed" if st.last[:2] != geom else
+            "periodic check" if not st.win else "window expired")
+        sys.stderr.write("[smart-filter-mask] whole-mask read: %s\n" % why)
+    _watch_full(st, lyr, mask, geom, now)
+
+
+def start_filter_mask_watcher():
+    """Persistent extension. Every tick, for each layer that has a filter mask, notice
+    that the mask was painted / the layer was resized and export it. End is moved back
+    on top when you select the mask (never in the background: see _reorder)."""
+    try:
+        prune_cache(cache_dir())
+    except Exception as e:
+        _log_error("prune_cache", e)
+
+    states = {}            # layer id -> LayerState
+    tracked = {}           # layer id -> (image, layer)
+    last_scan = [0.0]
+    last_beat = [0.0]
+    reorder_ok = [os.environ.get("SMART_FILTER_MASK_AUTO_ORDER", "1") != "0"]
+
+    def rescan():
+        found = {}
+        for img in Gimp.get_images():
+            for lyr in _iter_all_layers(img.get_layers()):
+                b, e = find_filters(lyr)
+                if b is not None and e is not None:
+                    found[lyr.get_id()] = (img, lyr)
+                elif e is not None and b is None:
+                    cleanup_orphan_end(lyr)
+        if FM_DEBUG:
+            for lid in found:
+                if lid not in tracked:
+                    sys.stderr.write("[smart-filter-mask] tracking layer %s\n" % lid)
+            for lid in tracked:
+                if lid not in found:
+                    sys.stderr.write("[smart-filter-mask] layer %s has no filter mask any more\n" % lid)
+        for lid in list(tracked):
+            if lid not in found:        # layer closed / mask removed: free its RAM
+                tracked.pop(lid, None)
+                st = states.pop(lid, None)
+                if st and st.path:
+                    _written.pop(st.path, None)
+        for lid, pair in found.items():
+            tracked[lid] = pair
+            st = states.setdefault(lid, LayerState())
+            tag = _read_tag(pair[1])
+            st.path = mask_path_for(tag) if tag else st.path
+
+    def tick():
+        try:
+            now = time.monotonic()
+            if now - last_beat[0] >= 1.0:
+                last_beat[0] = now
+                touch_heartbeat()
+            if now - last_scan[0] >= RESCAN_S:
+                last_scan[0] = now
+                rescan()
+                if reorder_ok[0] and AUTO_ORDER_ALWAYS:
+                    for lid, (img, lyr) in list(tracked.items()):
+                        st = states[lid]
+                        st.misordered = st.misordered + 1 if end_needs_move(op_names(lyr)) else 0
+                        if st.misordered < 2:
+                            continue
+                        st.misordered = 0
+                        _reorder(lyr, reorder_ok)
+            for lid, (img, lyr) in list(tracked.items()):
+                try:
+                    watch_layer(states[lid], img, lyr, now, reorder_ok)
+                except Exception as e:
+                    _log_error("watch layer", e)
+        except Exception as e:
+            _log_error("watcher tick", e)
+        GLib.timeout_add(FAST_TICK_MS if any(st.was_active for st in states.values()) else TICK_MS, tick)
+        return False
+
+    GLib.timeout_add(TICK_MS, tick)
+
+
+# --------------------------------------------------------------------------- #
+# Registration
+# --------------------------------------------------------------------------- #
+
+
+
+FM_PROCS = (FM_ADD_PROC, FM_SYNC_PROC, FM_REMOVE_PROC)
+
+
 def run_watcher(procedure, config, data):
     """Persistent background extension:
     1. Auto-restores smart object contents when a new image is opened.
@@ -1308,6 +2480,11 @@ def run_watcher(procedure, config, data):
        (both modes — the parasite is the portable copy)."""
     procedure.persistent_ready()
     procedure.get_plug_in().persistent_enable()
+
+    try:
+        start_filter_mask_watcher()
+    except Exception as e:
+        _log_error("filter mask watcher", e)
 
     seen_images = set()
     file_sigs = {}  # norm_p -> (sig, file_hash)
@@ -1450,6 +2627,13 @@ def run(procedure, run_mode, image, drawables, config, data):
             return success(procedure)
         if name == SYNC_PROC:
             return save_sync(procedure, image)
+        if name in FM_PROCS:
+            layer = drawables[0] if drawables else None
+            if name == FM_ADD_PROC:
+                return add_filter_mask(procedure, image, layer)
+            if name == FM_REMOVE_PROC:
+                return remove_filter_mask(procedure, image, layer)
+            return sync_filter_mask(procedure, image, layer)
         if name == MAKE_UNIQUE_PROC:
             return make_unique(procedure, image)
 
@@ -1503,7 +2687,7 @@ class SmartObjects(Gimp.PlugIn):
             CLEANUP_PROC,
             RESTORE_PROC,
             WATCHER_PROC,
-        ]
+        ] + list(FM_PROCS)
 
     def do_create_procedure(self, name):
         if name == WATCHER_PROC:
@@ -1514,6 +2698,37 @@ class SmartObjects(Gimp.PlugIn):
                 _("Auto-restores smart object contents on open and syncs parasites when contents change."),
                 name,
             )
+            return procedure
+
+        if name in FM_PROCS:
+            procedure = Gimp.ImageProcedure.new(self, name, Gimp.PDBProcType.PLUGIN, run, None)
+            procedure.set_image_types("*")
+            procedure.set_attribution("GIMPhoto", "GIMPhoto and gimp-setup contributors", "2026")
+            procedure.set_sensitivity_mask(Gimp.ProcedureSensitivityMask.DRAWABLE)
+            if name == FM_ADD_PROC:
+                procedure.set_menu_label(_("_Add Filter Mask"))
+                procedure.set_documentation(
+                    _("Add a shared mask for the layer's non-destructive filters"),
+                    _("Adds Smart Filter Begin and End around the filters you apply, and a disabled "
+                      "layer mask to paint on. White = filtered, black = original."),
+                    name,
+                )
+            elif name == FM_SYNC_PROC:
+                procedure.set_menu_label(_("_Sync Filter Mask"))
+                procedure.set_documentation(
+                    _("Re-export the filter mask now"),
+                    _("Normally automatic; use this if the picture did not follow the mask."),
+                    name,
+                )
+            else:
+                procedure.set_menu_label(_("_Remove Filter Mask"))
+                procedure.set_documentation(
+                    _("Remove the filter mask and its Begin/End filters"),
+                    _("Other filters stay on the layer."),
+                    name,
+                )
+            procedure.add_menu_path(FM_MENU)
+            procedure.add_menu_path(FM_LAYERS_MENU)
             return procedure
 
         procedure = Gimp.ImageProcedure.new(self, name, Gimp.PDBProcType.PLUGIN, run, None)

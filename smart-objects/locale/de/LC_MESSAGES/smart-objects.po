@@ -1,26 +1,28 @@
 # SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# Copyright (C) 2026 THE PACKAGE'S COPYRIGHT HOLDER
 # This file is distributed under the same license as the PACKAGE package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
 #
-#, fuzzy
+# , fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: PACKAGE VERSION\n"
+"Project-Id-Version:  \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 16:28+0700\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
+"PO-Revision-Date: 2026-11-30 19:42+0100\n"
+"Last-Translator: Quietreader <@>\n"
+"Language: de\n"
+"Language-Team: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
 
 #: plugins/smart-objects/smart-objects.py:105
 #, python-format
 msgid "GIMP could not load %s"
-msgstr ""
+msgstr "GIMP konnte %s nicht laden"
 
 #: plugins/smart-objects/smart-objects.py:511
 #, python-format
@@ -29,46 +31,49 @@ msgid ""
 "\n"
 "Layer > Smart Object > Relink to File... to fix."
 msgstr ""
+"Smart-Objekt(en) fehlen Inhalte: %s\n"
+"\n"
+"Ebene > Smartobjekt > Mit Datei erneut verknüpfen... um zu korrigieren."
 
 #: plugins/smart-objects/smart-objects.py:544
 msgid "Select the layer(s) to turn into a smart object."
-msgstr ""
+msgstr "Die Ebene(n) auswählen, die in ein Smart-Objekt umgewandelt werden sollen."
 
 #: plugins/smart-objects/smart-objects.py:547
 msgid "The selected layers must be in the same group."
-msgstr ""
+msgstr "Die ausgewählten Ebenen müssen in derselben Gruppe sein."
 
 #: plugins/smart-objects/smart-objects.py:551
 msgid "The selected layers have zero width or height."
-msgstr ""
+msgstr "Die ausgewählten Ebenen haben eine Breite oder Höhe von Null."
 
 #: plugins/smart-objects/smart-objects.py:558
 #: plugins/smart-objects/smart-objects.py:917
 #: plugins/smart-objects/smart-objects.py:1042
 #, python-format
 msgid "Could not create folder %s: %s"
-msgstr ""
+msgstr "Ordner %s konnte nicht erstellt werden: %s"
 
 #: plugins/smart-objects/smart-objects.py:587
 #, python-format
 msgid "Could not save the contents file: %s"
-msgstr ""
+msgstr "Die Inhaltsdatei konnte nicht gespeichert werden: %s"
 
 #: plugins/smart-objects/smart-objects.py:595
 #: plugins/smart-objects/smart-objects.py:952
 #, python-format
 msgid "GIMP could not create a link layer for %s"
-msgstr ""
+msgstr "GIMP konnte keine Linkebene für %s erstellen"
 
 #: plugins/smart-objects/smart-objects.py:617
 #: plugins/smart-objects/smart-objects.py:653
 #: plugins/smart-objects/smart-objects.py:1072
 msgid "Could not embed the smart object contents in this XCF."
-msgstr ""
+msgstr "Der Inhalt des Smart-Objekts konnte nicht in dieses XCF eingebettet werden."
 
 #: plugins/smart-objects/smart-objects.py:620
 msgid "Could not attach smart object metadata."
-msgstr ""
+msgstr "Smart-Objekt-Metadaten konnten nicht angehängt werden."
 
 #: plugins/smart-objects/smart-objects.py:637
 #: plugins/smart-objects/smart-objects.py:664
@@ -80,7 +85,7 @@ msgstr ""
 #: plugins/smart-objects/smart-objects.py:1006
 #: plugins/smart-objects/smart-objects.py:1107
 msgid "Select one smart object (a link layer) first."
-msgstr ""
+msgstr "Wähle zunächst ein Smart-Objekt (eine Linksebene) aus."
 
 #: plugins/smart-objects/smart-objects.py:639
 #: plugins/smart-objects/smart-objects.py:666
@@ -90,34 +95,36 @@ msgstr ""
 #: plugins/smart-objects/smart-objects.py:1008
 #: plugins/smart-objects/smart-objects.py:1109
 msgid "This layer was rasterized: it no longer shows a file."
-msgstr ""
+msgstr "Diese Ebene wurde gerastert: Es wird keine Datei mehr angezeigt."
 
 #: plugins/smart-objects/smart-objects.py:642
 #: plugins/smart-objects/smart-objects.py:669
 #: plugins/smart-objects/smart-objects.py:836
 msgid "This layer is not a smart object."
-msgstr ""
+msgstr "Diese Ebene ist kein Smart-Objekt."
 
 #: plugins/smart-objects/smart-objects.py:644
 msgid "This smart object is already embedded."
-msgstr ""
+msgstr "Dieses Smart-Objekt ist bereits eingebettet."
 
 #: plugins/smart-objects/smart-objects.py:648
 #, python-format
 msgid "The contents file is missing: %s"
-msgstr ""
+msgstr "Die Inhaltsdatei fehlt: %s"
 
 #: plugins/smart-objects/smart-objects.py:671
 msgid "This smart object is already in linked mode."
-msgstr ""
+msgstr "Dieses Smart-Objekt befindet sich bereits im verknüpften Modus."
 
 #: plugins/smart-objects/smart-objects.py:675
 msgid "The smart object has no target file path."
-msgstr ""
+msgstr "Das Smart-Objekt hat keinen Zieldateipfad."
 
 #: plugins/smart-objects/smart-objects.py:679
 msgid "Could not extract contents to disk before unembedding."
 msgstr ""
+"Der Inhalt konnte vor dem Entpacken nicht auf die Festplatte extrahiert "
+"werden."
 
 #: plugins/smart-objects/smart-objects.py:720
 #, python-format
@@ -125,31 +132,33 @@ msgid ""
 "After editing the contents, choose File > Save to commit the changes. Those "
 "changes will be reflected upon returning to %s."
 msgstr ""
+"Nachdem Bearbeiten des Inhalts, Datei > Speichern wählen, um die Änderungen "
+"zu übernehmen. Diese Änderungen werden beim Zurückkehren zu %s übernommen."
 
 #: plugins/smart-objects/smart-objects.py:723
 msgid "Smart Objects"
-msgstr ""
+msgstr "Smart Objekte"
 
 #: plugins/smart-objects/smart-objects.py:728
 msgid "Don't show again"
-msgstr ""
+msgstr "Nicht mehr anzeigen"
 
 #: plugins/smart-objects/smart-objects.py:743
 #: plugins/smart-objects/smart-objects.py:1129
 #, python-format
 msgid "The smart object file is missing: %s"
-msgstr ""
+msgstr "Die Smart-Objektdatei fehlt: %s"
 
 #: plugins/smart-objects/smart-objects.py:747
 #, python-format
 msgid "The contents of \"%s\" are already open in another tab."
-msgstr ""
+msgstr "Der Inhalt von „%s“ ist bereits in einem anderen Tab geöffnet."
 
 #: plugins/smart-objects/smart-objects.py:753
 #: plugins/smart-objects/smart-objects.py:1143
 #, python-format
 msgid "Could not load the contents file: %s"
-msgstr ""
+msgstr "Die Inhaltsdatei konnte nicht geladen werden: %s"
 
 #: plugins/smart-objects/smart-objects.py:757
 #, python-format
@@ -157,20 +166,22 @@ msgid ""
 "This smart object shows \"%s\". Use File > Overwrite (not Save) after "
 "editing so the link layer updates."
 msgstr ""
+"Dieses Smart-Objekt zeigt „%s“. Verwende nach der Bearbeitung „Datei“ > "
+"„Überschreiben“ (nicht „Speichern“), damit die Linkebene aktualisiert wird."
 
 #: plugins/smart-objects/smart-objects.py:795
 #: plugins/smart-objects/smart-objects.py:839
 msgid "No file chosen."
-msgstr ""
+msgstr "Keine Datei ausgewählt."
 
 #: plugins/smart-objects/smart-objects.py:873
 msgid "No destination file chosen."
-msgstr ""
+msgstr "Keine Zieldatei ausgewählt."
 
 #: plugins/smart-objects/smart-objects.py:882
 #, python-format
 msgid "Could not extract embedded contents to %s"
-msgstr ""
+msgstr "Eingebettete Inhalte konnten nicht nach %s extrahiert werden"
 
 #: plugins/smart-objects/smart-objects.py:890
 #: plugins/smart-objects/smart-objects.py:929
@@ -178,50 +189,56 @@ msgstr ""
 #: plugins/smart-objects/smart-objects.py:1058
 #, python-format
 msgid "Could not copy contents file: %s"
-msgstr ""
+msgstr "Inhaltsdatei konnte nicht kopiert werden: %s"
 
 #: plugins/smart-objects/smart-objects.py:892
 msgid "No smart object contents found to export."
-msgstr ""
+msgstr "Es wurden keine Smart-Objekt Inhalte zum Exportieren gefunden."
 
 #: plugins/smart-objects/smart-objects.py:924
 #: plugins/smart-objects/smart-objects.py:1053
 #: plugins/smart-objects/smart-objects.py:1061
 msgid "Could not extract embedded contents."
-msgstr ""
+msgstr "Eingebettete Inhalte konnten nicht extrahiert werden."
 
 #: plugins/smart-objects/smart-objects.py:931
 #: plugins/smart-objects/smart-objects.py:1063
 msgid "The smart object source file is missing."
-msgstr ""
+msgstr "Die Smart-Objekt-Quelldatei fehlt."
 
 #: plugins/smart-objects/smart-objects.py:1013
 msgid "This layer has no file; cannot make it unique."
 msgstr ""
+"Für diese Ebene gibt es keine Datei; sie kann daher nicht eindeutig gemacht "
+"werden."
 
 #: plugins/smart-objects/smart-objects.py:1031
 msgid "This smart object is not shared with another layer."
-msgstr ""
+msgstr "Dieses Smart-Objekt wird nicht mit einer anderen Ebene geteilt."
 
 #: plugins/smart-objects/smart-objects.py:1133
 msgid "Could not extract smart object contents."
-msgstr ""
+msgstr "Der Inhalt des Smart-Objekts konnte nicht extrahiert werden."
 
 #: plugins/smart-objects/smart-objects.py:1180
 #, python-format
 msgid ""
-"Smart Object unpacked at its original internal size (%dx%d). Non-destructive "
-"transforms (scale/rotation) applied to the link layer were not transferred "
+"Smart Object unpacked at its original internal size (%dx%d). Non-destructive"
+" transforms (scale/rotation) applied to the link layer were not transferred "
 "to the unpacked layers (press Ctrl+Z to undo)."
 msgstr ""
+"Smart-Objekt wird in seiner ursprünglichen internen Größe (%dx%d) entpackt. "
+"Die auf die Linkebene angewendeten nicht-destruktiven Transformationen "
+"(Skalierung/Drehung) wurden nicht auf die unentpackten Ebenen übertragen "
+"(Strg+Z drücken, um den Vorgang rückgängig zu machen)."
 
 #: plugins/smart-objects/smart-objects.py:1194
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: plugins/smart-objects/smart-objects.py:1194
 msgid "MISSING"
-msgstr ""
+msgstr "FEHLEND"
 
 #: plugins/smart-objects/smart-objects.py:1197
 #, python-format
@@ -229,6 +246,8 @@ msgid ""
 "- %s [%s | %s]\n"
 "  %s"
 msgstr ""
+"- %s [%s | %s]\n"
+"  %s"
 
 #: plugins/smart-objects/smart-objects.py:1199
 #, python-format
@@ -236,10 +255,12 @@ msgid ""
 "- %s [PLAIN LINK | %s]\n"
 "  %s"
 msgstr ""
+"- %s [EINFACHER LINK | %s]\n"
+"  %s"
 
 #: plugins/smart-objects/smart-objects.py:1202
 msgid "No Smart Objects or Link Layers found in this image."
-msgstr ""
+msgstr "In diesem Bild wurden keine Smart-Objekte oder Linkebenen gefunden."
 
 #: plugins/smart-objects/smart-objects.py:1204
 #, python-format
@@ -248,6 +269,9 @@ msgid ""
 "\n"
 "%s"
 msgstr ""
+"Smart-Objekte in %s:\n"
+"\n"
+"%s"
 
 #: plugins/smart-objects/smart-objects.py:1216
 #, python-format
@@ -255,23 +279,30 @@ msgid ""
 "\n"
 "• ... and %d more file(s)"
 msgstr ""
+"\n"
+"• ... und %d weitere Datei(en)"
 
 #: plugins/smart-objects/smart-objects.py:1221
 msgid ""
 "\n"
 "\n"
-"WARNING: This image is unsaved, so it uses the shared fallback folder. Files "
-"belonging to closed or other unsaved projects may be listed here!"
+"WARNING: This image is unsaved, so it uses the shared fallback folder. Files"
+" belonging to closed or other unsaved projects may be listed here!"
 msgstr ""
+"\n"
+"\n"
+"WARNUNG: Dieses Bild ist nicht gespeichert und verwendet daher den "
+"gemeinsamen Fallback-Ordner. Hier können Dateien aufgelistet werden, die zu "
+"geschlossenen oder anderen nicht gespeicherten Projekten gehören!"
 
 #: plugins/smart-objects/smart-objects.py:1227
 #, python-format
 msgid "Move %d unused file(s) to Trash?"
-msgstr ""
+msgstr "%d nicht verwendete Datei(en) in den Papierkorb verschieben?"
 
 #: plugins/smart-objects/smart-objects.py:1230
 msgid "Cleanup Smart Objects"
-msgstr ""
+msgstr "Smart-Objekte bereinigen"
 
 #: plugins/smart-objects/smart-objects.py:1231
 #, python-format
@@ -280,264 +311,380 @@ msgid ""
 "\n"
 "%s%s"
 msgstr ""
+"Ordner: %s\n"
+"\n"
+"%s%s"
 
 #: plugins/smart-objects/smart-objects.py:1232
 msgid "_Cancel"
-msgstr ""
+msgstr "_Abbruch"
 
 #: plugins/smart-objects/smart-objects.py:1233
 msgid "Move to _Trash"
-msgstr ""
+msgstr "In den Papierkorb verschieben"
 
 #: plugins/smart-objects/smart-objects.py:1244
 msgid "No smart objects folder found to clean up."
-msgstr ""
+msgstr "Es wurde kein Smart-Objekts-Ordner zum Bereinigen gefunden."
 
 #: plugins/smart-objects/smart-objects.py:1266
 #, python-format
 msgid "No unused files found in %s."
-msgstr ""
+msgstr "In %s wurden keine nicht verwendeten Dateien gefunden."
 
 #: plugins/smart-objects/smart-objects.py:1288
 #, python-format
 msgid "Cleanup finished in %s: %d moved to Trash, %d deleted."
 msgstr ""
+"Bereinigung abgeschlossen in %s: %d in den Papierkorb verschoben, %d "
+"gelöscht."
 
 #: plugins/smart-objects/smart-objects.py:1296
 msgid "Save the image as XCF first (File > Save As)."
-msgstr ""
+msgstr "Das Bild zunächst als XCF (Datei > Speichern unter) speichern."
 
 #: plugins/smart-objects/smart-objects.py:1298
 #, python-format
 msgid "Could not save the image: %s"
-msgstr ""
+msgstr "Das Bild konnte nicht gespeichert werden: %s"
 
 #: plugins/smart-objects/smart-objects.py:1476
 #, python-format
 msgid "Unknown procedure: %s"
-msgstr ""
+msgstr "Unbekanntes Verfahren: %s"
 
 #: plugins/smart-objects/smart-objects.py:1513
 msgid "Smart Objects background watcher"
-msgstr ""
+msgstr "Hintergrundbeobachter für Smart-Objekte"
 
 #: plugins/smart-objects/smart-objects.py:1514
 msgid ""
 "Auto-restores smart object contents on open and syncs parasites when "
 "contents change."
 msgstr ""
+"Stellt Inhalte smarter Objekte beim Öffnen automatisch wieder her und "
+"synchronisiert Parasiten, wenn sich Inhalte ändern."
 
 #: plugins/smart-objects/smart-objects.py:1527
 msgid "_Convert to Linked Smart Object"
-msgstr ""
+msgstr "_In verknüpftes Smart-Objekt konvertieren"
 
 #: plugins/smart-objects/smart-objects.py:1529
 msgid "Turn the selected layers into a linked smart object"
-msgstr ""
+msgstr "Die ausgewählten Ebenen in ein verknüpftes Smart-Objekt umwandeln"
 
 #: plugins/smart-objects/smart-objects.py:1530
 msgid ""
 "Moves the selected layers into an XCF of their own and shows it through a "
 "link layer."
 msgstr ""
+"Verschiebt die ausgewählten Ebenen in ein eigenes XCF und zeigt es über "
+"Linkebenen an."
 
 #: plugins/smart-objects/smart-objects.py:1537
 msgid "_Convert to Smart Object"
-msgstr ""
+msgstr "_In Smart Objekt konvertieren"
 
 #: plugins/smart-objects/smart-objects.py:1539
 msgid "Turn the selected layers into an embedded smart object"
-msgstr ""
+msgstr "Die ausgewählten Ebenen in ein eingebettetes Smart-Objekt umwandeln"
 
 #: plugins/smart-objects/smart-objects.py:1540
 msgid ""
 "Moves the selected layers into an XCF and embeds it inside the image as a "
 "persistent parasite."
 msgstr ""
+"Verschiebt die ausgewählten Ebenen in eine XCF-Datei und bettet diese als "
+"dauerhaften Parasiten in das Bild ein."
 
 #: plugins/smart-objects/smart-objects.py:1545
 msgid "_Embed Linked Data"
-msgstr ""
+msgstr "_Verknüpfte Daten einbetten"
 
 #: plugins/smart-objects/smart-objects.py:1547
 msgid "Embed a linked smart object's data inside the XCF"
-msgstr ""
+msgstr "Die Daten eines verknüpften Smart-Objekts in die XCF einbetten"
 
 #: plugins/smart-objects/smart-objects.py:1548
 msgid "Switches a linked smart object to embedded mode."
-msgstr ""
+msgstr "Schaltet ein verknüpftes Smart-Objekt in den eingebetteten Modus um."
 
 #: plugins/smart-objects/smart-objects.py:1553
 msgid "_Unembed (Convert to Linked)"
-msgstr ""
+msgstr "_Einbettung aufheben (in „Verlinkt“ konvertieren)"
 
 #: plugins/smart-objects/smart-objects.py:1555
 msgid "Convert an embedded smart object back to linked mode"
-msgstr ""
+msgstr "Ein eingebettetes Smart-Objekt zurück in den verknüpften Modus konvertieren"
 
 #: plugins/smart-objects/smart-objects.py:1556
 msgid ""
-"Extracts the contents to disk if needed and switches to linked mode. The XCF "
-"keeps a portable copy of the contents; the file next to the image is the "
+"Extracts the contents to disk if needed and switches to linked mode. The XCF"
+" keeps a portable copy of the contents; the file next to the image is the "
 "live source."
 msgstr ""
+"Extrahiert den Inhalt bei Bedarf auf die Festplatte und wechselt in den "
+"verknüpften Modus. Das XCF bewahrt eine portable Kopie des Inhalts auf; die "
+"Datei neben dem Image ist die Live-Quelle."
 
 #: plugins/smart-objects/smart-objects.py:1561
 msgid "_Edit Contents"
-msgstr ""
+msgstr "_Inhalt bearbeiten"
 
 #: plugins/smart-objects/smart-objects.py:1563
 msgid "Open the contents of the selected smart object"
-msgstr ""
+msgstr "Den Inhalt des ausgewählten Smart-Objekts öffnen"
 
 #: plugins/smart-objects/smart-objects.py:1564
 msgid ""
 "Opens the file of the selected link layer in a new tab; save it and the "
 "smart object updates."
 msgstr ""
+"Öffnet die Datei der ausgewählten Linkebene in einem neuen Tab; wenn es "
+"gespeichert wird, wird das Smart-Objekt aktualisiert."
 
 #: plugins/smart-objects/smart-objects.py:1569
 msgid "_New Smart Object via Copy"
-msgstr ""
+msgstr "_Neues Smart-Objekt per Kopieren"
 
 #: plugins/smart-objects/smart-objects.py:1571
 msgid "Create an independent copy of the selected smart object"
-msgstr ""
+msgstr "Eine unabhängige Kopie des ausgewählten Smart-Objekts erstellen"
 
 #: plugins/smart-objects/smart-objects.py:1572
 msgid ""
 "Duplicates the smart object with its own contents file so edits do not "
 "affect the original."
 msgstr ""
+"Dupliziert das Smart-Objekt mit seiner eigenen Inhaltsdatei, sodass "
+"Änderungen keine Auswirkungen auf das Original haben."
 
 #: plugins/smart-objects/smart-objects.py:1577
 msgid "Make _Unique"
-msgstr ""
+msgstr "Einzigartig machen"
 
 #: plugins/smart-objects/smart-objects.py:1579
 msgid "Make the selected smart object its own independent file"
-msgstr ""
+msgstr "Das ausgewählte Smart-Objekt zu einer eigenen unabhängigen Datei machen"
 
 #: plugins/smart-objects/smart-objects.py:1580
 msgid ""
 "Copies the source file to a new path and re-points the layer, breaking "
 "sharing with other layers."
 msgstr ""
+"Kopiert die Quelldatei in einen neuen Pfad und ordnet die Ebene neu zu, "
+"wodurch die gemeinsame Nutzung mit anderen Ebenen beendet wird."
 
 #: plugins/smart-objects/smart-objects.py:1585
 msgid "Convert to _Layers (Unpack)"
-msgstr ""
+msgstr "In _Ebenen konvertieren (Entpacken)"
 
 #: plugins/smart-objects/smart-objects.py:1587
 msgid "Unpack smart object contents back into regular layers"
-msgstr ""
+msgstr "Den Inhalt smarter Objekte wieder in reguläre Ebenen entpacken"
 
 #: plugins/smart-objects/smart-objects.py:1588
-msgid ""
-"Replaces the smart object with a layer group containing its internal layers."
+msgid "Replaces the smart object with a layer group containing its internal layers."
 msgstr ""
+"Ersetzt das Smart-Objekt durch eine Ebenengruppe, die dessen interne Ebenen "
+"enthält."
 
 #: plugins/smart-objects/smart-objects.py:1593
 msgid "_Save & Sync Smart Objects"
-msgstr ""
+msgstr "Smart-Objekte _Speichern & synchronisieren"
 
 #: plugins/smart-objects/smart-objects.py:1595
 msgid "Save the image and sync smart object parasites"
-msgstr ""
+msgstr "Bild speichern und Smart-Objekt-Parasiten synchronisieren"
 
 #: plugins/smart-objects/smart-objects.py:1596
 msgid ""
 "Forces an update of the portable-copy parasites from disk files, then saves "
 "the image."
 msgstr ""
+"Erzwingt eine Aktualisierung der „portable-copy“-Parasiten aus den Dateien "
+"auf der Festplatte und speichert anschließend das Bild."
 
 #: plugins/smart-objects/smart-objects.py:1601
 msgid "Smart Object _Info"
-msgstr ""
+msgstr "Smart Objekt _Info"
 
 #: plugins/smart-objects/smart-objects.py:1603
 msgid "Show status of all Smart Objects in this image"
-msgstr ""
+msgstr "Zeigt den Status aller Smart-Objekte in diesem Bild an"
 
 #: plugins/smart-objects/smart-objects.py:1604
-msgid ""
-"Lists all smart objects with their mode (Linked/Embedded) and file status."
+msgid "Lists all smart objects with their mode (Linked/Embedded) and file status."
 msgstr ""
+"Listet alle Smart-Objekte mit ihrem Modus (verknüpft/eingebettet) und "
+"Dateistatus auf."
 
 #: plugins/smart-objects/smart-objects.py:1609
 msgid "Clean_up Unused Files"
-msgstr ""
+msgstr "Unbenutzte Dateien bereinigen"
 
 #: plugins/smart-objects/smart-objects.py:1611
 msgid "Move unused smart object files to Trash"
-msgstr ""
+msgstr "Nicht verwendete Smart-Object-Dateien in den Papierkorb verschieben"
 
 #: plugins/smart-objects/smart-objects.py:1612
 msgid ""
 "Moves orphaned files in the smart objects folder not referenced by any open "
 "image to Trash."
 msgstr ""
+"Verschiebt verwaiste Dateien im Smart-Objekts-Ordner, auf die kein "
+"geöffnetes Bild verweist, in den Papierkorb."
 
 #: plugins/smart-objects/smart-objects.py:1617
 msgid "Restore smart object contents from the embedded parasite"
 msgstr ""
+"Den Inhalt intelligenter Objekte vom eingebetteten Parasiten wieder "
+"herstellen"
 
 #: plugins/smart-objects/smart-objects.py:1618
 msgid "Writes each smart object's parasite back to its file on disk."
 msgstr ""
+"Schreibt den Parasiten jedes Smart-Objekts zurück in seine Datei auf der "
+"Festplatte."
 
 #: plugins/smart-objects/smart-objects.py:1623
 msgid "E_xport Contents..."
-msgstr ""
+msgstr "Inhalte e_xportieren..."
 
 #: plugins/smart-objects/smart-objects.py:1625
 msgid "Export the selected smart object's contents to a file"
-msgstr ""
+msgstr "Den Inhalt des ausgewählten Smart-Objekts in eine Datei exportieren"
 
 #: plugins/smart-objects/smart-objects.py:1626
 msgid ""
 "Saves a copy of the smart object's internal XCF or image file to a chosen "
 "location."
 msgstr ""
+"Speichert eine Kopie der internen XCF- oder Bilddatei des Smart-Objekts an "
+"einem ausgewählten Speicherort."
 
 #: plugins/smart-objects/smart-objects.py:1631
 msgid "_Save As"
-msgstr ""
+msgstr "_Speichern unter"
 
 #: plugins/smart-objects/smart-objects.py:1632
 msgid "Destination file"
-msgstr ""
+msgstr "Zieldatei"
 
 #: plugins/smart-objects/smart-objects.py:1640
 msgid "Re_link to File..."
-msgstr ""
+msgstr "Erneut auf Datei verlinken..."
 
 #: plugins/smart-objects/smart-objects.py:1642
 msgid "Relink the selected smart object to another file"
-msgstr ""
+msgstr "Das ausgewählte Smart-Objekt mit einer anderen Datei neu verknüpfen"
 
 #: plugins/smart-objects/smart-objects.py:1643
 msgid "Points the selected link layer at another image file, keeping its mode."
 msgstr ""
+"Verweist die ausgewählte Verknüpfung auf eine andere Bilddatei, wobei der "
+"Modus beibehalten wird."
 
 #: plugins/smart-objects/smart-objects.py:1648
 #: plugins/smart-objects/smart-objects.py:1665
 msgid "_File"
-msgstr ""
+msgstr "_Datei"
 
 #: plugins/smart-objects/smart-objects.py:1649
 #: plugins/smart-objects/smart-objects.py:1666
 msgid "Image file to show"
-msgstr ""
+msgstr "Bilddatei die angezeigt werden soll"
 
 #: plugins/smart-objects/smart-objects.py:1657
 msgid "_Replace Contents..."
-msgstr ""
+msgstr "_Inhalt ersetzen..."
 
 #: plugins/smart-objects/smart-objects.py:1659
 msgid "Show another file in the selected smart object"
-msgstr ""
+msgstr "Eine andere Datei im ausgewählten Smart-Objekt anzeigen"
 
 #: plugins/smart-objects/smart-objects.py:1660
 msgid "Points the selected link layer at another image file."
+msgstr "Verweist die ausgewählte Verknüpfung auf eine andere Bilddatei."
+
+#: plugins/smart-objects/smart-objects.py:1755
+#, python-format
+msgid "operation %s is not available"
+msgstr "Operation %s ist nicht verfügbar"
+
+#: plugins/smart-objects/smart-objects.py:2008
+msgid "Smart Filter Mask"
+msgstr "Smart-Filtermaske"
+
+#: plugins/smart-objects/smart-objects.py:2064
+msgid "Filter masks are not supported on layer groups."
+msgstr "Filtermasken werden für Ebenengruppen nicht unterstützt."
+
+#: plugins/smart-objects/smart-objects.py:2066
+msgid "This layer already has a filter mask."
+msgstr "Diese Ebene hat bereits eine Filtermaske."
+
+#: plugins/smart-objects/smart-objects.py:2074
+msgid "Smart Filter Begin"
+msgstr "Smart-Filter Anfang"
+
+#: plugins/smart-objects/smart-objects.py:2079
+#, python-format
+msgid ""
+"GIMP could not create the Smart FX filters (%s). Make sure smart-fx-begin.so"
+" and smart-fx-end.so are in GIMP's GEGL plug-in folder and restart GIMP."
 msgstr ""
+"GIMP konnte die Smart-FX-Filter nicht erstellen (%s). Stelle sicher, dass "
+"smart-fx-begin.so und smart-fx-end.so im GEGL-Plug-in-Ordner von GIMP "
+"liegen, und starte GIMP neu."
+
+#: plugins/smart-objects/smart-objects.py:2091
+#, python-format
+msgid "Could not write the mask file %s"
+msgstr "Die Maskendatei %s konnte nicht geschrieben werden"
+
+#: plugins/smart-objects/smart-objects.py:2120
+msgid "This layer has no filter mask."
+msgstr "Diese Ebene hat keine Filtermaske."
+
+#: plugins/smart-objects/smart-objects.py:2709
+msgid "_Add Filter Mask"
+msgstr "Filtermaske _hinzufügen"
+
+#: plugins/smart-objects/smart-objects.py:2711
+msgid "Add a shared mask for the layer's non-destructive filters"
+msgstr "Eine gemeinsame Maske für die nicht-destruktiven Filter der Ebene hinzufügen"
+
+#: plugins/smart-objects/smart-objects.py:2712
+msgid ""
+"Adds Smart Filter Begin and End around the filters you apply, and a disabled"
+" layer mask to paint on. White = filtered, black = original."
+msgstr ""
+"Fügt Smart-Filter Anfang und Ende um die angewendeten Filter sowie eine "
+"deaktivierte Ebenenmaske zum Malen hinzu. Weiß = gefiltert, Schwarz = "
+"Original."
+
+#: plugins/smart-objects/smart-objects.py:2717
+msgid "_Sync Filter Mask"
+msgstr "Filtermaske _synchronisieren"
+
+#: plugins/smart-objects/smart-objects.py:2719
+msgid "Re-export the filter mask now"
+msgstr "Filtermaske jetzt neu exportieren"
+
+#: plugins/smart-objects/smart-objects.py:2720
+msgid "Normally automatic; use this if the picture did not follow the mask."
+msgstr "Normalerweise automatisch; verwenden, wenn das Bild der Maske nicht folgt."
+
+#: plugins/smart-objects/smart-objects.py:2724
+msgid "_Remove Filter Mask"
+msgstr "Filtermaske _entfernen"
+
+#: plugins/smart-objects/smart-objects.py:2726
+msgid "Remove the filter mask and its Begin/End filters"
+msgstr "Filtermaske samt Anfangs-/End-Filtern entfernen"
+
+#: plugins/smart-objects/smart-objects.py:2727
+msgid "Other filters stay on the layer."
+msgstr "Andere Filter bleiben auf der Ebene."
+

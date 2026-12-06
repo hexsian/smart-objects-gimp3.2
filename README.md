@@ -4,12 +4,15 @@ A Photoshop-style **Smart Object** workflow plugin for **GIMP 3.2+**, built on t
 
 Keep your moves, scales, and rotations non-destructive, edit nested layer structures in a separate tab, and carry portable embedded contents inside your `.xcf` files.
 
+It also includes a **Filter Mask**: one Photoshop-style paintable mask shared by every non-destructive filter you add to a layer (white = filtered, black = original), with no patches to GIMP itself.
+
 ---
 
 ## Requirements
 
 - **GIMP 3.2 or newer** (requires `Gimp.LinkLayer`, which is not available in GIMP 3.0).
 - Python 3 (included with standard GIMP 3.2 installations).
+- **Only for Filter Mask:** the two GEGL operations `hexsian:smart-fx-begin` and `hexsian:smart-fx-end` (`smart-fx-begin.so`, `smart-fx-end.so`, built from `gegl-ops/`, see Installation). Smart Objects work without them.
 
 ---
 
@@ -33,6 +36,18 @@ All user commands are available under **`Layer > Smart Object`** and in the **La
 | **Save & Sync Smart Objects** | Immediately syncs all Smart Objects from disk into portable-copy parasites and saves the `.xcf`. |
 | **Smart Object Info** | Displays a summary of all Smart Objects in the current image (`LINKED` / `EMBEDDED`, file status `OK` / `MISSING`). |
 | **Cleanup Unused Files** | Prompts for confirmation and moves orphaned files in the smart objects folder (not referenced by any open image) to Trash. |
+
+### Filter Mask commands
+
+Under **`Layer > Smart Object > Filter Mask`** (and the same submenu in the Layers dock):
+
+| Command | Description |
+| :--- | :--- |
+| **Add Filter Mask** | Adds *Smart Filter Begin* and *Smart Filter End* to the selected layer plus a **disabled** layer mask to paint on. Every filter you add afterwards between them is limited by that one mask. White = filtered, black = original. Works on normal layers and on Smart Objects (link layers). Not available on layer groups. |
+| **Sync Filter Mask** | Re-exports the mask now and puts *End* back on top. Normally automatic; use it if the picture did not follow the mask. |
+| **Remove Filter Mask** | Removes the mask and the Begin/End filters; the filters in between stay on the layer. |
+
+Typical use: choose **Add Filter Mask**, add filters (Gaussian Blur, Curves, ...) from the normal **Filters** menu, then select the layer mask and paint with a brush. The result follows the brush in near real time.
 
 > **Tip:** To flatten a Smart Object into a regular pixel layer, use GIMP's built-in **`Layer > Rasterize`**.
 
@@ -70,6 +85,26 @@ Each Smart Object is a native `Gimp.LinkLayer` (preserving non-destructive trans
 - **Debounced File Watching:** Groups Smart Objects by normalized file path and monitors `(st_mtime_ns, st_size)` signatures. When a file changes on disk, the watcher waits one polling tick (`pending_sigs` debounce) for the write to stabilize before re-encoding and updating in-memory parasites.
 - **Adaptive Polling:** Polls every **1 second** while active or debouncing, and backs off to **3 seconds** after 5 consecutive idle ticks.
 
+### 5. Filter Mask (how it works)
+
+GIMP has no filter mask for non-destructive filters, and GIMP's own code is not touched. The plugin does it with two small GEGL operations and a Python watcher:
+
+```text
+layer  ->  Smart FX Begin  ->  (your filters)  ->  Smart FX End (+ mask file)  ->  result
+```
+
+- **Begin** keeps a copy of the unfiltered pixels in memory (keyed by a per-layer tag).
+- **End** receives the filtered pixels and outputs `original + (filtered - original) * mask`. Because it sits after all filters, one mask controls all of them, and each filter stays editable.
+- **The mask** is the layer's own layer mask, kept **disabled** so GIMP does not apply it; it is only a paint surface. Painting on it works with every normal tool.
+- **Mask file:** End cannot read a GIMP layer mask directly, so the watcher exports it to a small raw file in the cache folder (`gimp-smart-filter-mask/<tag>.hxm`, same on Linux, Windows and macOS): a 40-byte header (size, layer size, generation counter, changed rectangle) followed by 8-bit grey pixels. End watches the file and re-renders **only the changed rectangle**.
+- **Watcher:** the same persistent `smart-object-watcher` that syncs Smart Objects also follows masked layers. It ticks every 25 ms while a mask is being painted and every 400 ms otherwise.
+  - It finds the changed area by comparing small windows or bands of the mask against its copy in RAM, so a stroke costs a few milliseconds even on large images. The window size adapts to measured read speed (about 40 ms budget per tick), and a whole-mask check runs now and then as a safety net.
+  - At rest it only polls one band at a time, to leave GIMP's main thread free.
+  - Layers resized or transformed re-export the whole mask with the new geometry.
+- **Filter order:** GIMP offers no way to reorder filters from a plugin, so *End* is re-created and appended when it is no longer last. This only happens when you select the mask, run **Sync**, or when a layer is first seen, never in the background, so open filter dialogs are not closed.
+- **Undo / redo:** the mask reads are guarded (GIMP kills a plugin that reads a drawable removed by Ctrl+Z or an Undo History jump). A leftover *End* after undoing to the base state is removed automatically. The optional **guard plugin** restarts the watcher if GIMP kills it.
+- **Save / reopen:** the mask lives in the `.xcf` as the layer mask and the Begin/End filters are saved with the layer; the `.hxm` file is rebuilt on open. Unused mask files older than 30 days are pruned.
+
 ---
 
 ## Installation
@@ -90,7 +125,12 @@ GIMP 3.x requires each plugin to live inside a folder with the **same name** as 
    ```bash
    chmod +x ~/.config/GIMP/3.2/plug-ins/smart-objects/smart-objects.py
    ```
-4. **Restart GIMP** so the plugin and its background watcher (`smart-object-watcher`) are registered and started.
+4. *(Optional, for Filter Mask)* Build and install the GEGL operations from `gegl-ops/` (`meson.build` included) and copy `smart-fx-begin.so` and `smart-fx-end.so` into GIMP's GEGL plug-in folder (for example `~/.config/GEGL-0.4/plug-ins/`, or the folder GIMP prints in **Help > About > GEGL**). Rebuild them when you update; End and Begin must come from the same build.
+5. *(Optional)* Install the **guard plugin**: put `smart-filter-mask-guard/smart-filter-mask-guard.py` in its own folder under `plug-ins/` (same name rule, executable on Linux/macOS). It restarts the watcher if GIMP kills it after an Undo History jump; GIMP then shows a harmless "returned no return values" message.
+6. Remove any old standalone `smart-filter-mask/` plugin folder, or both would register the same commands.
+7. **Restart GIMP** so the plugin and its background watcher (`smart-object-watcher`) are registered and started.
+
+Translations (Vietnamese, German) are loaded from the `locale/` folder next to `smart-objects.py`.
 
 ---
 
@@ -101,6 +141,10 @@ GIMP 3.x requires each plugin to live inside a folder with the **same name** as 
 - **Cleanup on unsaved images:** Unsaved images share `<Gimp config directory>/gimp-smart-objects/`. Running **`Cleanup Unused Files`** on an unsaved image displays a warning because files belonging to closed or other unsaved projects may be listed.
 - **Non-XCF contents (`.png`, `.jpg`, `.svg`):** When editing a non-XCF file via `Edit Contents`, use **`File > Overwrite`** (not `Save`) in GIMP so the link layer updates.
 - **Layer bounds & effects:** Converting layers with non-destructive GEGL effects that extend beyond the layer boundary (such as Drop Shadow or Blur) may clip at the original layer's bounding box.
+- **Filter Mask needs the two GEGL `.so` files.** Without them *Add Filter Mask* shows an error explaining which files are missing.
+- **Filter Mask and Undo History:** Ctrl+Z back to the base state removes the mask cleanly and a new mask can be added. Jumping to *Base* in the Undo History and back to a later step does not keep an old mask working; use **Sync Filter Mask** or add the mask again.
+- **Large images:** painting is near real time on small and medium images. On very large images the speed is limited by how fast GIMP itself re-renders the filters; the plugin only re-renders the area you painted.
+- **Filter order:** a filter added after *End* is outside the mask until the mask is selected or **Sync Filter Mask** is run.
 - **Stock GIMP 3.2 UI:** Commands are available via **`Layer > Smart Object`** and the Layers dock right-click menu.
 
 ---
@@ -110,6 +154,18 @@ GIMP 3.x requires each plugin to live inside a folder with the **same name** as 
 If a command fails or the watcher does not seem to update:
 - Open **`Windows > Dockable Dialogs > Error Console`** in GIMP (or launch GIMP from a terminal to inspect `[smart-objects]` stderr logs).
 - Verify that `smart-object-watcher` appears under **`Help > Plug-in Browser`**.
+
+Filter Mask debugging (set before starting GIMP from a terminal):
+
+| Variable | Effect |
+| :--- | :--- |
+| `SMART_FILTER_MASK_DEBUG=1` | Logs mask reads, writes and timings to stderr. |
+| `HEXSIAN_FX_DEBUG=1` | Logs the GEGL End operation (stale tiles, invalidation). |
+| `SMART_FILTER_MASK_WINDOW=0` | Disables window reads (whole-mask reads only). |
+| `SMART_FILTER_MASK_LIVE=0` | Updates the filter only when the stroke ends. |
+| `SMART_FILTER_MASK_AUTO_ORDER=0` or `always` | Never / every 2 s moves *End* back on top. |
+
+If *Add Filter Mask* reports missing operations, check that both `.so` files are in the GEGL plug-in folder and restart GIMP.
 
 ---
 

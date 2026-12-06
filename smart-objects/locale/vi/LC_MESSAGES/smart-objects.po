@@ -1,0 +1,663 @@
+# Vietnamese translation for smart-objects.
+# Generated from smart-objects.pot; keep %s/%d/\n and mnemonic underscores.
+msgid ""
+msgstr ""
+"Project-Id-Version:  smart-objects\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-29 16:28+0700\n"
+"PO-Revision-Date: 2026-11-29 12:00+0700\n"
+"Last-Translator: GIMPhoto contributors "
+"<https://github.com/diegochagas/gimphoto>\n"
+"Language: vi\n"
+"Language-Team: Vietnamese <vi@l10n.org>\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: plugins/smart-objects/smart-objects.py:105
+#, python-format
+msgid "GIMP could not load %s"
+msgstr "GIMP không thể tải %s"
+
+#: plugins/smart-objects/smart-objects.py:511
+#, python-format
+msgid ""
+"Smart object(s) missing contents: %s\n"
+"\n"
+"Layer > Smart Object > Relink to File... to fix."
+msgstr ""
+"Smart object(s) thiếu nội dung: %s\n"
+"\n"
+"Layer > Smart Object > Relink to File... để sửa."
+
+#: plugins/smart-objects/smart-objects.py:544
+msgid "Select the layer(s) to turn into a smart object."
+msgstr "Chọn layer(s) để chuyển thành smart object."
+
+#: plugins/smart-objects/smart-objects.py:547
+msgid "The selected layers must be in the same group."
+msgstr "Các layer được chọn phải nằm trong cùng một nhóm."
+
+#: plugins/smart-objects/smart-objects.py:551
+msgid "The selected layers have zero width or height."
+msgstr "Các layer được chọn có chiều rộng hoặc chiều cao bằng 0."
+
+#: plugins/smart-objects/smart-objects.py:558
+#: plugins/smart-objects/smart-objects.py:917
+#: plugins/smart-objects/smart-objects.py:1042
+#, python-format
+msgid "Could not create folder %s: %s"
+msgstr "Không thể tạo thư mục %s: %s"
+
+#: plugins/smart-objects/smart-objects.py:587
+#, python-format
+msgid "Could not save the contents file: %s"
+msgstr "Không thể lưu file nội dung: %s"
+
+#: plugins/smart-objects/smart-objects.py:595
+#: plugins/smart-objects/smart-objects.py:952
+#, python-format
+msgid "GIMP could not create a link layer for %s"
+msgstr "GIMP không thể tạo link layer cho %s"
+
+#: plugins/smart-objects/smart-objects.py:617
+#: plugins/smart-objects/smart-objects.py:653
+#: plugins/smart-objects/smart-objects.py:1072
+msgid "Could not embed the smart object contents in this XCF."
+msgstr "Không thể nhúng nội dung smart object vào XCF này."
+
+#: plugins/smart-objects/smart-objects.py:620
+msgid "Could not attach smart object metadata."
+msgstr "Không thể đính kèm metadata smart object."
+
+#: plugins/smart-objects/smart-objects.py:637
+#: plugins/smart-objects/smart-objects.py:664
+#: plugins/smart-objects/smart-objects.py:765
+#: plugins/smart-objects/smart-objects.py:792
+#: plugins/smart-objects/smart-objects.py:831
+#: plugins/smart-objects/smart-objects.py:870
+#: plugins/smart-objects/smart-objects.py:901
+#: plugins/smart-objects/smart-objects.py:1006
+#: plugins/smart-objects/smart-objects.py:1107
+msgid "Select one smart object (a link layer) first."
+msgstr "Chọn một smart object (link layer) trước."
+
+#: plugins/smart-objects/smart-objects.py:639
+#: plugins/smart-objects/smart-objects.py:666
+#: plugins/smart-objects/smart-objects.py:767
+#: plugins/smart-objects/smart-objects.py:833
+#: plugins/smart-objects/smart-objects.py:903
+#: plugins/smart-objects/smart-objects.py:1008
+#: plugins/smart-objects/smart-objects.py:1109
+msgid "This layer was rasterized: it no longer shows a file."
+msgstr "Layer này đã được rasterize: nó không còn hiển thị file."
+
+#: plugins/smart-objects/smart-objects.py:642
+#: plugins/smart-objects/smart-objects.py:669
+#: plugins/smart-objects/smart-objects.py:836
+msgid "This layer is not a smart object."
+msgstr "Layer này không phải là smart object."
+
+#: plugins/smart-objects/smart-objects.py:644
+msgid "This smart object is already embedded."
+msgstr "Smart object này đã được nhúng."
+
+#: plugins/smart-objects/smart-objects.py:648
+#, python-format
+msgid "The contents file is missing: %s"
+msgstr "File nội dung bị thiếu: %s"
+
+#: plugins/smart-objects/smart-objects.py:671
+msgid "This smart object is already in linked mode."
+msgstr "Smart object này đã ở chế độ liên kết."
+
+#: plugins/smart-objects/smart-objects.py:675
+msgid "The smart object has no target file path."
+msgstr "Smart object không có đường dẫn file đích."
+
+#: plugins/smart-objects/smart-objects.py:679
+msgid "Could not extract contents to disk before unembedding."
+msgstr "Không thể trích nội dung ra đĩa trước khi nhúng lại."
+
+#: plugins/smart-objects/smart-objects.py:720
+#, python-format
+msgid ""
+"After editing the contents, choose File > Save to commit the changes. Those "
+"changes will be reflected upon returning to %s."
+msgstr ""
+"Sau khi chỉnh sửa nội dung, chọn File > Save để lưu các thay đổi. Các thay "
+"đổi này sẽ được phản ánh khi quay lại %s."
+
+#: plugins/smart-objects/smart-objects.py:723
+msgid "Smart Objects"
+msgstr "Smart Objects"
+
+#: plugins/smart-objects/smart-objects.py:728
+msgid "Don't show again"
+msgstr "Không hiện lại"
+
+#: plugins/smart-objects/smart-objects.py:743
+#: plugins/smart-objects/smart-objects.py:1129
+#, python-format
+msgid "The smart object file is missing: %s"
+msgstr "File smart object bị thiếu: %s"
+
+#: plugins/smart-objects/smart-objects.py:747
+#, python-format
+msgid "The contents of \"%s\" are already open in another tab."
+msgstr "Nội dung của \"%s\" đã mở trong tab khác."
+
+#: plugins/smart-objects/smart-objects.py:753
+#: plugins/smart-objects/smart-objects.py:1143
+#, python-format
+msgid "Could not load the contents file: %s"
+msgstr "Không thể tải file nội dung: %s"
+
+#: plugins/smart-objects/smart-objects.py:757
+#, python-format
+msgid ""
+"This smart object shows \"%s\". Use File > Overwrite (not Save) after "
+"editing so the link layer updates."
+msgstr ""
+"Smart object này hiển thị \"%s\". Dùng File > Overwrite (không phải Save) "
+"sau khi chỉnh sửa để link layer cập nhật."
+
+#: plugins/smart-objects/smart-objects.py:795
+#: plugins/smart-objects/smart-objects.py:839
+msgid "No file chosen."
+msgstr "Chưa chọn file."
+
+#: plugins/smart-objects/smart-objects.py:873
+msgid "No destination file chosen."
+msgstr "Chưa chọn file đích."
+
+#: plugins/smart-objects/smart-objects.py:882
+#, python-format
+msgid "Could not extract embedded contents to %s"
+msgstr "Không thể trích nội dung nhúng ra %s"
+
+#: plugins/smart-objects/smart-objects.py:890
+#: plugins/smart-objects/smart-objects.py:929
+#: plugins/smart-objects/smart-objects.py:1051
+#: plugins/smart-objects/smart-objects.py:1058
+#, python-format
+msgid "Could not copy contents file: %s"
+msgstr "Không thể sao chép file nội dung: %s"
+
+#: plugins/smart-objects/smart-objects.py:892
+msgid "No smart object contents found to export."
+msgstr "Không tìm thấy nội dung smart object để xuất."
+
+#: plugins/smart-objects/smart-objects.py:924
+#: plugins/smart-objects/smart-objects.py:1053
+#: plugins/smart-objects/smart-objects.py:1061
+msgid "Could not extract embedded contents."
+msgstr "Không thể trích nội dung nhúng."
+
+#: plugins/smart-objects/smart-objects.py:931
+#: plugins/smart-objects/smart-objects.py:1063
+msgid "The smart object source file is missing."
+msgstr "File nguồn smart object bị thiếu."
+
+#: plugins/smart-objects/smart-objects.py:1013
+msgid "This layer has no file; cannot make it unique."
+msgstr "Layer này không có file; không thể làm duy nhất."
+
+#: plugins/smart-objects/smart-objects.py:1031
+msgid "This smart object is not shared with another layer."
+msgstr "Smart object này không chia sẻ với layer khác."
+
+#: plugins/smart-objects/smart-objects.py:1133
+msgid "Could not extract smart object contents."
+msgstr "Không thể trích nội dung smart object."
+
+#: plugins/smart-objects/smart-objects.py:1180
+#, python-format
+msgid ""
+"Smart Object unpacked at its original internal size (%dx%d). Non-destructive"
+" transforms (scale/rotation) applied to the link layer were not transferred "
+"to the unpacked layers (press Ctrl+Z to undo)."
+msgstr ""
+"Smart Object đã được unpack ở kích thước nội bộ ban đầu (%dx%d). Các biến "
+"đổi không phá hủy (scale/rotation) áp dụng cho link layer không được chuyển "
+"sang các layer đã unpack (nhấn Ctrl+Z để hoàn tác)."
+
+#: plugins/smart-objects/smart-objects.py:1194
+msgid "OK"
+msgstr "OK"
+
+#: plugins/smart-objects/smart-objects.py:1194
+msgid "MISSING"
+msgstr "THIẾU"
+
+#: plugins/smart-objects/smart-objects.py:1197
+#, python-format
+msgid ""
+"- %s [%s | %s]\n"
+"  %s"
+msgstr ""
+"- %s [%s | %s]\n"
+"  %s"
+
+#: plugins/smart-objects/smart-objects.py:1199
+#, python-format
+msgid ""
+"- %s [PLAIN LINK | %s]\n"
+"  %s"
+msgstr ""
+"- %s [PLAIN LINK | %s]\n"
+"  %s"
+
+#: plugins/smart-objects/smart-objects.py:1202
+msgid "No Smart Objects or Link Layers found in this image."
+msgstr "Không tìm thấy Smart Objects hoặc Link Layers trong ảnh này."
+
+#: plugins/smart-objects/smart-objects.py:1204
+#, python-format
+msgid ""
+"Smart Objects in %s:\n"
+"\n"
+"%s"
+msgstr ""
+"Smart Objects trong %s:\n"
+"\n"
+"%s"
+
+#: plugins/smart-objects/smart-objects.py:1216
+#, python-format
+msgid ""
+"\n"
+"• ... and %d more file(s)"
+msgstr ""
+"\n"
+"• ... và %d file(s) khác"
+
+#: plugins/smart-objects/smart-objects.py:1221
+msgid ""
+"\n"
+"\n"
+"WARNING: This image is unsaved, so it uses the shared fallback folder. Files"
+" belonging to closed or other unsaved projects may be listed here!"
+msgstr ""
+"\n"
+"\n"
+"CẢNH BÁO: Ảnh này chưa được lưu, nên dùng thư mục fallback chia sẻ. Các file"
+" thuộc các dự án đã đóng hoặc chưa lưu khác có thể được liệt kê ở đây!"
+
+#: plugins/smart-objects/smart-objects.py:1227
+#, python-format
+msgid "Move %d unused file(s) to Trash?"
+msgstr "Chuyển %d file không dùng vào Trash?"
+
+#: plugins/smart-objects/smart-objects.py:1230
+msgid "Cleanup Smart Objects"
+msgstr "Dọn dẹp Smart Objects"
+
+#: plugins/smart-objects/smart-objects.py:1231
+#, python-format
+msgid ""
+"Folder: %s\n"
+"\n"
+"%s%s"
+msgstr ""
+"Thư mục: %s\n"
+"\n"
+"%s%s"
+
+#: plugins/smart-objects/smart-objects.py:1232
+msgid "_Cancel"
+msgstr "_Hủy"
+
+#: plugins/smart-objects/smart-objects.py:1233
+msgid "Move to _Trash"
+msgstr "Chuyển vào _Trash"
+
+#: plugins/smart-objects/smart-objects.py:1244
+msgid "No smart objects folder found to clean up."
+msgstr "Không tìm thấy thư mục smart object để dọn dẹp."
+
+#: plugins/smart-objects/smart-objects.py:1266
+#, python-format
+msgid "No unused files found in %s."
+msgstr "Không tìm thấy file không dùng trong %s."
+
+#: plugins/smart-objects/smart-objects.py:1288
+#, python-format
+msgid "Cleanup finished in %s: %d moved to Trash, %d deleted."
+msgstr "Dọn dẹp hoàn tất trong %s: %d đã chuyển vào Trash, %d đã xóa."
+
+#: plugins/smart-objects/smart-objects.py:1296
+msgid "Save the image as XCF first (File > Save As)."
+msgstr "Lưu ảnh dưới dạng XCF trước (File > Save As)."
+
+#: plugins/smart-objects/smart-objects.py:1298
+#, python-format
+msgid "Could not save the image: %s"
+msgstr "Không thể lưu ảnh: %s"
+
+#: plugins/smart-objects/smart-objects.py:1476
+#, python-format
+msgid "Unknown procedure: %s"
+msgstr "Thủ tục không xác định: %s"
+
+#: plugins/smart-objects/smart-objects.py:1513
+msgid "Smart Objects background watcher"
+msgstr "Theo dõi nền Smart Objects"
+
+#: plugins/smart-objects/smart-objects.py:1514
+msgid ""
+"Auto-restores smart object contents on open and syncs parasites when "
+"contents change."
+msgstr ""
+"Tự động khôi phục nội dung smart object khi mở và đồng bộ parasite khi nội "
+"dung thay đổi."
+
+#: plugins/smart-objects/smart-objects.py:1527
+msgid "_Convert to Linked Smart Object"
+msgstr "_Chuyển thành Smart Object liên kết"
+
+#: plugins/smart-objects/smart-objects.py:1529
+msgid "Turn the selected layers into a linked smart object"
+msgstr "Chuyển các layer được chọn thành smart object liên kết"
+
+#: plugins/smart-objects/smart-objects.py:1530
+msgid ""
+"Moves the selected layers into an XCF of their own and shows it through a "
+"link layer."
+msgstr "Chuyển các layer được chọn vào một XCF riêng và hiển thị qua link layer."
+
+#: plugins/smart-objects/smart-objects.py:1537
+msgid "_Convert to Smart Object"
+msgstr "_Chuyển thành Smart Object"
+
+#: plugins/smart-objects/smart-objects.py:1539
+msgid "Turn the selected layers into an embedded smart object"
+msgstr "Chuyển các layer được chọn thành smart object nhúng"
+
+#: plugins/smart-objects/smart-objects.py:1540
+msgid ""
+"Moves the selected layers into an XCF and embeds it inside the image as a "
+"persistent parasite."
+msgstr ""
+"Chuyển các layer được chọn vào một XCF và nhúng nó vào ảnh dưới dạng "
+"parasite cố định."
+
+#: plugins/smart-objects/smart-objects.py:1545
+msgid "_Embed Linked Data"
+msgstr "_Nhúng dữ liệu liên kết"
+
+#: plugins/smart-objects/smart-objects.py:1547
+msgid "Embed a linked smart object's data inside the XCF"
+msgstr "Nhúng dữ liệu của smart object liên kết vào bên trong XCF"
+
+#: plugins/smart-objects/smart-objects.py:1548
+msgid "Switches a linked smart object to embedded mode."
+msgstr "Chuyển smart object liên kết sang chế độ nhúng."
+
+#: plugins/smart-objects/smart-objects.py:1553
+msgid "_Unembed (Convert to Linked)"
+msgstr "_Nhúng lại (Chuyển sang liên kết)"
+
+#: plugins/smart-objects/smart-objects.py:1555
+msgid "Convert an embedded smart object back to linked mode"
+msgstr "Chuyển smart object nhúng trở lại chế độ liên kết"
+
+#: plugins/smart-objects/smart-objects.py:1556
+msgid ""
+"Extracts the contents to disk if needed and switches to linked mode. The XCF"
+" keeps a portable copy of the contents; the file next to the image is the "
+"live source."
+msgstr ""
+"Trích nội dung ra đĩa nếu cần và chuyển sang chế độ liên kết. XCF giữ một "
+"bản sao di động của nội dung; file cạnh ảnh là nguồn sống."
+
+#: plugins/smart-objects/smart-objects.py:1561
+msgid "_Edit Contents"
+msgstr "_Chỉnh sửa nội dung"
+
+#: plugins/smart-objects/smart-objects.py:1563
+msgid "Open the contents of the selected smart object"
+msgstr "Mở nội dung của smart object được chọn"
+
+#: plugins/smart-objects/smart-objects.py:1564
+msgid ""
+"Opens the file of the selected link layer in a new tab; save it and the "
+"smart object updates."
+msgstr ""
+"Mở file của link layer được chọn trong một tab mới; lưu nó và smart object "
+"được cập nhật."
+
+#: plugins/smart-objects/smart-objects.py:1569
+msgid "_New Smart Object via Copy"
+msgstr "_Smart Object mới qua bản sao"
+
+#: plugins/smart-objects/smart-objects.py:1571
+msgid "Create an independent copy of the selected smart object"
+msgstr "Tạo bản sao độc lập của smart object được chọn"
+
+#: plugins/smart-objects/smart-objects.py:1572
+msgid ""
+"Duplicates the smart object with its own contents file so edits do not "
+"affect the original."
+msgstr ""
+"Nhân bản smart object với file nội dung riêng để các chỉnh sửa không ảnh "
+"hưởng đến bản gốc."
+
+#: plugins/smart-objects/smart-objects.py:1577
+msgid "Make _Unique"
+msgstr "Làm _Duy nhất"
+
+#: plugins/smart-objects/smart-objects.py:1579
+msgid "Make the selected smart object its own independent file"
+msgstr "Làm cho smart object được chọn trở thành file độc lập riêng"
+
+#: plugins/smart-objects/smart-objects.py:1580
+msgid ""
+"Copies the source file to a new path and re-points the layer, breaking "
+"sharing with other layers."
+msgstr ""
+"Sao chép file nguồn sang đường dẫn mới và trỏ lại layer, phá vỡ việc chia sẻ"
+" với các layer khác."
+
+#: plugins/smart-objects/smart-objects.py:1585
+msgid "Convert to _Layers (Unpack)"
+msgstr "Chuyển thành _Layers (Unpack)"
+
+#: plugins/smart-objects/smart-objects.py:1587
+msgid "Unpack smart object contents back into regular layers"
+msgstr "Unpack nội dung smart object trở lại thành các layer thường"
+
+#: plugins/smart-objects/smart-objects.py:1588
+msgid "Replaces the smart object with a layer group containing its internal layers."
+msgstr "Thay thế smart object bằng một nhóm layer chứa các layer nội bộ của nó."
+
+#: plugins/smart-objects/smart-objects.py:1593
+msgid "_Save & Sync Smart Objects"
+msgstr "_Lưu & Đồng bộ Smart Objects"
+
+#: plugins/smart-objects/smart-objects.py:1595
+msgid "Save the image and sync smart object parasites"
+msgstr "Lưu ảnh và đồng bộ parasite smart object"
+
+#: plugins/smart-objects/smart-objects.py:1596
+msgid ""
+"Forces an update of the portable-copy parasites from disk files, then saves "
+"the image."
+msgstr "Ép cập nhật các parasite bản sao di động từ file đĩa, rồi lưu ảnh."
+
+#: plugins/smart-objects/smart-objects.py:1601
+msgid "Smart Object _Info"
+msgstr "Smart Object _Thông tin"
+
+#: plugins/smart-objects/smart-objects.py:1603
+msgid "Show status of all Smart Objects in this image"
+msgstr "Hiển thị trạng thái của tất cả Smart Objects trong ảnh này"
+
+#: plugins/smart-objects/smart-objects.py:1604
+msgid "Lists all smart objects with their mode (Linked/Embedded) and file status."
+msgstr "Liệt kê tất cả smart objects với chế độ (Linked/Embedded) và trạng thái file."
+
+#: plugins/smart-objects/smart-objects.py:1609
+msgid "Clean_up Unused Files"
+msgstr "Dọn_dẹp file không dùng"
+
+#: plugins/smart-objects/smart-objects.py:1611
+msgid "Move unused smart object files to Trash"
+msgstr "Chuyển file smart object không dùng vào Trash"
+
+#: plugins/smart-objects/smart-objects.py:1612
+msgid ""
+"Moves orphaned files in the smart objects folder not referenced by any open "
+"image to Trash."
+msgstr ""
+"Chuyển các file mồ côi trong thư mục smart objects không được tham chiếu bởi"
+" bất kỳ ảnh mở nào vào Trash."
+
+#: plugins/smart-objects/smart-objects.py:1617
+msgid "Restore smart object contents from the embedded parasite"
+msgstr "Khôi phục nội dung smart object từ parasite nhúng"
+
+#: plugins/smart-objects/smart-objects.py:1618
+msgid "Writes each smart object's parasite back to its file on disk."
+msgstr "Ghi lại parasite của từng smart object vào file trên đĩa."
+
+#: plugins/smart-objects/smart-objects.py:1623
+msgid "E_xport Contents..."
+msgstr "E_xport Nội dung..."
+
+#: plugins/smart-objects/smart-objects.py:1625
+msgid "Export the selected smart object's contents to a file"
+msgstr "Xuất nội dung của smart object được chọn ra file"
+
+#: plugins/smart-objects/smart-objects.py:1626
+msgid ""
+"Saves a copy of the smart object's internal XCF or image file to a chosen "
+"location."
+msgstr ""
+"Lưu bản sao của XCF nội bộ hoặc file ảnh của smart object vào vị trí được "
+"chọn."
+
+#: plugins/smart-objects/smart-objects.py:1631
+msgid "_Save As"
+msgstr "_Lưu dưới dạng"
+
+#: plugins/smart-objects/smart-objects.py:1632
+msgid "Destination file"
+msgstr "File đích"
+
+#: plugins/smart-objects/smart-objects.py:1640
+msgid "Re_link to File..."
+msgstr "Re_link sang File..."
+
+#: plugins/smart-objects/smart-objects.py:1642
+msgid "Relink the selected smart object to another file"
+msgstr "Relink smart object được chọn sang file khác"
+
+#: plugins/smart-objects/smart-objects.py:1643
+msgid "Points the selected link layer at another image file, keeping its mode."
+msgstr "Trỏ link layer được chọn sang file ảnh khác, giữ nguyên chế độ của nó."
+
+#: plugins/smart-objects/smart-objects.py:1648
+#: plugins/smart-objects/smart-objects.py:1665
+msgid "_File"
+msgstr "_File"
+
+#: plugins/smart-objects/smart-objects.py:1649
+#: plugins/smart-objects/smart-objects.py:1666
+msgid "Image file to show"
+msgstr "File ảnh để hiển thị"
+
+#: plugins/smart-objects/smart-objects.py:1657
+msgid "_Replace Contents..."
+msgstr "_Thay thế nội dung..."
+
+#: plugins/smart-objects/smart-objects.py:1659
+msgid "Show another file in the selected smart object"
+msgstr "Hiển thị file khác trong smart object được chọn"
+
+#: plugins/smart-objects/smart-objects.py:1660
+msgid "Points the selected link layer at another image file."
+msgstr "Trỏ link layer được chọn sang file ảnh khác."
+
+#: plugins/smart-objects/smart-objects.py:1755
+#, python-format
+msgid "operation %s is not available"
+msgstr "thao tác %s không khả dụng"
+
+#: plugins/smart-objects/smart-objects.py:2008
+msgid "Smart Filter Mask"
+msgstr "Smart Filter Mask"
+
+#: plugins/smart-objects/smart-objects.py:2064
+msgid "Filter masks are not supported on layer groups."
+msgstr "Nhóm layer không hỗ trợ mặt nạ bộ lọc."
+
+#: plugins/smart-objects/smart-objects.py:2066
+msgid "This layer already has a filter mask."
+msgstr "Layer này đã có mặt nạ bộ lọc."
+
+#: plugins/smart-objects/smart-objects.py:2074
+msgid "Smart Filter Begin"
+msgstr "Smart Filter Begin"
+
+#: plugins/smart-objects/smart-objects.py:2079
+#, python-format
+msgid ""
+"GIMP could not create the Smart FX filters (%s). Make sure smart-fx-begin.so"
+" and smart-fx-end.so are in GIMP's GEGL plug-in folder and restart GIMP."
+msgstr ""
+"GIMP không tạo được các bộ lọc Smart FX (%s). Hãy chắc chắn smart-fx-"
+"begin.so và smart-fx-end.so nằm trong thư mục plug-in GEGL của GIMP rồi khởi"
+" động lại GIMP."
+
+#: plugins/smart-objects/smart-objects.py:2091
+#, python-format
+msgid "Could not write the mask file %s"
+msgstr "Không ghi được file mặt nạ %s"
+
+#: plugins/smart-objects/smart-objects.py:2120
+msgid "This layer has no filter mask."
+msgstr "Layer này không có mặt nạ bộ lọc."
+
+#: plugins/smart-objects/smart-objects.py:2709
+msgid "_Add Filter Mask"
+msgstr "_Thêm mặt nạ bộ lọc"
+
+#: plugins/smart-objects/smart-objects.py:2711
+msgid "Add a shared mask for the layer's non-destructive filters"
+msgstr "Thêm một mặt nạ dùng chung cho các bộ lọc không phá hủy của layer"
+
+#: plugins/smart-objects/smart-objects.py:2712
+msgid ""
+"Adds Smart Filter Begin and End around the filters you apply, and a disabled"
+" layer mask to paint on. White = filtered, black = original."
+msgstr ""
+"Thêm Smart Filter Begin và End quanh các bộ lọc bạn áp dụng, cùng một mặt nạ"
+" layer đã tắt để vẽ lên. Trắng = có lọc, đen = giữ nguyên."
+
+#: plugins/smart-objects/smart-objects.py:2717
+msgid "_Sync Filter Mask"
+msgstr "Đồng _bộ mặt nạ bộ lọc"
+
+#: plugins/smart-objects/smart-objects.py:2719
+msgid "Re-export the filter mask now"
+msgstr "Xuất lại mặt nạ bộ lọc ngay"
+
+#: plugins/smart-objects/smart-objects.py:2720
+msgid "Normally automatic; use this if the picture did not follow the mask."
+msgstr "Thường là tự động; dùng khi ảnh không theo mặt nạ."
+
+#: plugins/smart-objects/smart-objects.py:2724
+msgid "_Remove Filter Mask"
+msgstr "_Xóa mặt nạ bộ lọc"
+
+#: plugins/smart-objects/smart-objects.py:2726
+msgid "Remove the filter mask and its Begin/End filters"
+msgstr "Xóa mặt nạ bộ lọc cùng các bộ lọc Begin/End"
+
+#: plugins/smart-objects/smart-objects.py:2727
+msgid "Other filters stay on the layer."
+msgstr "Các bộ lọc khác vẫn được giữ trên layer."
+
