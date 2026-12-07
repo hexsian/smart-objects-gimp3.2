@@ -8,6 +8,14 @@ It also includes a **Filter Mask**: one Photoshop-style paintable mask shared by
 
 ---
 
+# Demo:
+
+
+
+https://github.com/user-attachments/assets/2148426b-baa2-4290-a6f8-0b0c3d6e93c7
+
+
+
 ## Requirements
 
 - **GIMP 3.2 or newer** (requires `Gimp.LinkLayer`, which is not available in GIMP 3.0).
