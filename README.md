@@ -12,10 +12,6 @@ It also includes a **Filter Mask**: one Photoshop-style paintable mask shared by
 
 
 
-https://github.com/user-attachments/assets/2148426b-baa2-4290-a6f8-0b0c3d6e93c7
-
-
-
 ## Requirements
 
 - **GIMP 3.2 or newer** (requires `Gimp.LinkLayer`, which is not available in GIMP 3.0).
@@ -117,6 +113,24 @@ layer  ->  Smart FX Begin  ->  (your filters)  ->  Smart FX End (+ mask file)  -
 
 ## Installation
 
+**Quick install (offline, from this repository):**
+
+```bash
+./install.sh              # Linux / macOS: install or update
+./install.sh --uninstall  # remove plug-ins and GEGL modules
+```
+
+```powershell
+install.bat               # Windows: double-click, or run in a terminal (calls install.ps1 and bypasses the script policy)
+install.bat -Uninstall
+.\install.ps1             # same, directly in PowerShell
+.\install.ps1 -Uninstall
+```
+
+The installers find the GIMP 3.x plug-in folders (native, Flatpak, Snap, macOS, Windows), copy `smart-objects/` and `smart-filter-mask-guard/` there, make the scripts executable, and install the GEGL modules from `gegl-ops/` (prebuilt `.so` / `.dll` if present; on Linux/macOS they are built with `meson` when it is available). Restart GIMP afterwards. The manual steps below do the same by hand.
+
+**Manual install:**
+
 GIMP 3.x requires each plugin to live inside a folder with the **same name** as the `.py` file.
 
 1. Locate your GIMP 3 user `plug-ins` folder:
@@ -133,7 +147,7 @@ GIMP 3.x requires each plugin to live inside a folder with the **same name** as 
    ```bash
    chmod +x ~/.config/GIMP/3.2/plug-ins/smart-objects/smart-objects.py
    ```
-4. *(Optional, for Filter Mask)* Build and install the GEGL operations from `gegl-ops/` (`meson.build` included) and copy `smart-fx-begin.so` and `smart-fx-end.so` into GIMP's GEGL plug-in folder (for example `~/.config/GEGL-0.4/plug-ins/`, or the folder GIMP prints in **Help > About > GEGL**). Rebuild them when you update; End and Begin must come from the same build.
+4. *(Optional, for Filter Mask)* Build and install the GEGL operations from `gegl-ops/` (`meson.build` included) and copy `smart-fx-begin.so` and `smart-fx-end.so` into GIMP's GEGL plug-in folder (for example `~/.local/share/gegl-0.4/plug-ins/`, macOS: `~/Library/Application Support/gegl-0.4/plug-ins/`, Windows: `%LOCALAPPDATA%\gegl-0.4\plug-ins\`; or just run the installer). Rebuild them when you update; End and Begin must come from the same build.
 5. *(Optional)* Install the **guard plugin**: put `smart-filter-mask-guard/smart-filter-mask-guard.py` in its own folder under `plug-ins/` (same name rule, executable on Linux/macOS). It restarts the watcher if GIMP kills it after an Undo History jump; GIMP then shows a harmless "returned no return values" message.
 6. Remove any old standalone `smart-filter-mask/` plugin folder, or both would register the same commands.
 7. **Restart GIMP** so the plugin and its background watcher (`smart-object-watcher`) are registered and started.
