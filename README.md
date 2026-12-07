@@ -11,6 +11,9 @@ It also includes a **Filter Mask**: one Photoshop-style paintable mask shared by
 # Demo:
 
 
+https://github.com/user-attachments/assets/0665278a-a7e9-4298-8ee5-a417611de2d5
+
+---
 
 ## Requirements
 
